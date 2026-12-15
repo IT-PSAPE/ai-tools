@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {BrandMark} from '../navigation'
-import {Button,Check,Composer,ConfirmDialog,Dialog,Download,Field,IconButton,Menu,MenuItem,MenuPopup,Plus,Popover,RectangleHorizontal,RectangleVertical,Square,TextArea,Trash2,Upload,Wand2,X} from '@psape/ui'
+import {Button,Check,Composer,ConfirmDialog,Dialog,Download,Field,IconButton,Menu,MenuItem,MenuPopup,Plus,Popover,RectangleHorizontal,RectangleVertical,Square,TextArea,Trash2,Wand2,X} from '@psape/ui'
 import type {Workspace} from '@psape/domain'
 import type {Aspect,ImageTrial} from './history'
 import {PageAlert} from '../workspaces/workflow-utils'
@@ -93,12 +93,7 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
    if(!types.includes(file.type)||file.size>8*1024*1024){setReferenceNote('Choose a PNG, JPEG or WebP image up to 8 MB.');return}
    setReferenceNote('');setReference({name:file.name,url:URL.createObjectURL(file)})
   }}/>
-  <Menu.Root>
-   <Menu.Trigger className="ui-icon-btn" aria-label="Add" title="Add"><Plus size={19} aria-hidden/></Menu.Trigger>
-   <MenuPopup side="top">
-    <MenuItem onClick={()=>picker.current?.click()}><Upload size={16} aria-hidden/>{reference?'Replace reference image':'Add a reference image'}</MenuItem>
-   </MenuPopup>
-  </Menu.Root>
+  <button type="button" className="ui-icon-btn" aria-label={reference?'Replace reference image':'Add a reference image'} title={reference?'Replace reference image':'Add a reference image'} onClick={()=>picker.current?.click()}><Plus size={19} aria-hidden/></button>
   <Menu.Root>
    <Menu.Trigger className="ui-chip" aria-label={'Aspect ratio: '+formats[aspect].title}><Format size={14} aria-hidden/>{formats[aspect].ratio}</Menu.Trigger>
    <MenuPopup side="top">
@@ -114,10 +109,10 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
     {style.trim()&&<Button variant="ghost" size="sm" onClick={()=>setStyle('')}>Clear style</Button>}
    </Popover.Popup></Popover.Positioner></Popover.Portal>
   </Popover.Root>
-  {reference&&<span className="ui-chip attachment" title={reference.name}><img src={reference.url} alt=""/><span className="attachment-name">{reference.name}</span>
-   <button type="button" className="attachment-remove" aria-label="Remove reference image" onClick={()=>{setReference(null);setReferenceNote('')}}><X size={13} aria-hidden/></button></span>}
  </>
  const composer=<Composer.Root onSubmit={e=>{e.preventDefault();create()}}>
+  {reference&&<div className="ui-composer-attachments"><span className="ui-chip attachment" title={reference.name}><img src={reference.url} alt=""/><span className="attachment-name">{reference.name}</span>
+   <button type="button" className="attachment-remove" aria-label="Remove reference image" onClick={()=>{setReference(null);setReferenceNote('')}}><X size={13} aria-hidden/></button></span></div>}
   <Composer.Input ref={input} aria-label="Describe your image" value={prompt} maxLength={700} placeholder="Describe the image you want" onChange={e=>setPrompt(e.target.value)}/>
   <Composer.Bar tools={tools}><Composer.Send label="Create image" disabled={!prompt.trim()||pending}/></Composer.Bar>
  </Composer.Root>

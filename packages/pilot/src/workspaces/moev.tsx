@@ -74,8 +74,8 @@ export function LessonFeedback({model,guidance=[],header,review:held,onReview,on
  }
  return <section className="work" aria-label="BB feedback">
   {header(<>
-   {hasWork&&<Button variant="ghost" aria-label="New review" onClick={()=>setAsking('reset')}><RotateCcw size={15} aria-hidden/><span className="hide-sm">New review</span></Button>}
    <Button variant="ghost" aria-label="Ask about this" disabled={!lesson.trim()} onClick={()=>onAsk('Using the BB checklist, give the teacher short, kind feedback on this lesson response and one next step:\n\n'+lesson.slice(0,1700))}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
+   {hasWork&&<Button variant="ghost" aria-label="New review" onClick={()=>setAsking('reset')}><RotateCcw size={15} aria-hidden/><span className="hide-sm">New review</span></Button>}
    <Button variant="secondary" aria-label="Export report" disabled={score===null} onClick={exportReview}><Download size={15} aria-hidden/><span className="hide-sm">Export report</span></Button>
   </>)}
   {error&&<PageAlert onDismiss={()=>setError('')}>{error}</PageAlert>}

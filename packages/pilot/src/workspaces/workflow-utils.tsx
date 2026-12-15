@@ -51,11 +51,13 @@ export function CsvDialog({open,title,columns,current,sample,template,onApply,on
       <Dialog.Description className="ui-dialog-text">Choose a CSV file or paste rows with these columns: {columns}. Applying replaces the rows you have now.{template&&<> <button type="button" className="csv-template" onClick={()=>downloadText(template.name,template.csv)}>Download a template</button> to fill in.</>}</Dialog.Description>
       <form onSubmit={e=>{e.preventDefault();try{onApply(csv);onClose()}catch(err){setError(err instanceof Error?err.message:'The CSV couldn’t be read.')}}} className="dialog-form">
         <Field label="CSV rows"><TextArea rows={8} spellCheck={false} className="mono" value={csv} onChange={e=>{setCsv(e.target.value);setError('')}}/></Field>
+        <div className="csv-sources">
+          <input ref={file} type="file" accept=".csv,text/csv" hidden aria-label="CSV file" onChange={e=>{pick(e.target.files?.[0]);e.target.value=''}}/>
+          <Button variant="secondary" size="sm" onClick={()=>file.current?.click()}>Choose CSV file</Button>
+          <Button variant="ghost" size="sm" onClick={()=>{setCsv(sample);setError('')}}>Use sample data</Button>
+        </div>
         {error&&<Alert tone="danger">{error}</Alert>}
         <div className="ui-dialog-actions">
-          <input ref={file} type="file" accept=".csv,text/csv" hidden aria-label="CSV file" onChange={e=>{pick(e.target.files?.[0]);e.target.value=''}}/>
-          <Button variant="secondary" onClick={()=>file.current?.click()}>Choose CSV file</Button>
-          <Button variant="ghost" onClick={()=>{setCsv(sample);setError('')}} className="push-start">Use sample data</Button>
           <Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={!csv.trim()}>Apply</Button>
         </div>
       </form>
