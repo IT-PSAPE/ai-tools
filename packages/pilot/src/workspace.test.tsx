@@ -20,6 +20,7 @@ it('has two standalone app shells with no cross-app switcher',()=>{
 it('separates memory by app and area and only uses approved entries',async()=>{
  const user=userEvent.setup()
  const first=render(<App workspace="moed"/>)
+ await user.click(screen.getByRole('button',{name:'Settings'}))
  await user.click(screen.getByRole('button',{name:'Memory'}))
  await user.click(await screen.findByRole('button',{name:'Add memory'}))
  fireEvent.change(await screen.findByLabelText('Title'),{target:{value:'Exam coverage rule'}})
@@ -56,13 +57,32 @@ it('keeps the BB checklist in MoEV',async()=>{
  await user.click(screen.getByRole('button',{name:'Open review checklist'}))
  expect(screen.getByRole('status').textContent).toContain('excerpt')
 })
-it('opens Images from chat navigation and creates an explicitly local preview',async()=>{
+it('keeps the profile and settings separate, with memory inside Settings',async()=>{
+ const user=userEvent.setup()
+ render(<App workspace="moev" profile={{name:'Preview Operator'}}/>)
+ expect(screen.getByText('Preview Operator')).toBeTruthy()
+ expect(screen.queryByRole('button',{name:'Memory'})).toBeNull()
+ await user.click(screen.getByRole('button',{name:'Settings'}))
+ expect(screen.getByRole('heading',{name:'Settings'})).toBeTruthy()
+ expect(screen.getByRole('button',{name:'Memory'})).toBeTruthy()
+})
+it('creates an image, opens its actions and reuses both prompt and ratio',async()=>{
  const user=userEvent.setup()
  render(<App workspace="moev"/>)
  await user.click(screen.getByRole('button',{name:'Images'}))
- await user.click(await screen.findByRole('button',{name:'Lesson illustration'}))
+ await user.click(await screen.findByRole('button',{name:/Group invitation/}))
+ const prompt=screen.getByRole('textbox',{name:'Describe your image'}) as HTMLTextAreaElement
+ const ratio=screen.getByRole('combobox',{name:'Aspect ratio'}) as HTMLSelectElement
+ const original=prompt.value
+ expect(ratio.value).toBe('portrait')
  await user.click(screen.getByRole('button',{name:'Create preview'}))
- expect(await screen.findByText('Sample preview')).toBeTruthy()
+ expect(screen.queryByRole('link',{name:'Download SVG'})).toBeNull()
+ await user.click(await screen.findByRole('button',{name:/View preview:/}))
  expect(screen.getByRole('link',{name:'Download SVG'}).getAttribute('href')).toMatch(/^data:image\/svg\+xml/)
- expect(screen.getByText(/No image model is connected/)).toBeTruthy()
+ await user.click(screen.getByRole('button',{name:'Use prompt'}))
+ expect(prompt.value).toBe(original)
+ expect(ratio.value).toBe('portrait')
+ await user.click(screen.getByRole('button',{name:'Create preview'}))
+ expect(screen.getAllByRole('button',{name:/View preview:/})).toHaveLength(2)
+ expect(screen.getByText(/No image model connected/)).toBeTruthy()
 })

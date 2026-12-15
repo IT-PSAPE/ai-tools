@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Build target | `apps/moev` | `apps/moed` |
 | Entry & route | Independent Vite entry; chat first; no app switcher | Independent Vite entry; chat first; no app switcher |
-| Sidebar | New chat, Images, Progression workbook, BB feedback, Memory | New chat, Images, Exam workbook, Education, Memory |
+| Sidebar | New chat, Images, Progression workbook, BB feedback, Settings | New chat, Images, Exam workbook, Education, Settings |
 | Language | Lesson area | Exam and Education areas |
 | Development | `npm run dev:moev` (5173) | `npm run dev:moed` (5174) |
 
@@ -14,7 +14,7 @@ Both consume composable Base UI/Tailwind parts, domain maths, the provider contr
 
 ## 2. Workbook-first reporting
 
-1. Open **Exam workbook** or **Progression workbook** directly from the sidebar. The grid fills the viewport and provides cell editing and a formula bar. **Entries** contains aggregate inputs; **Summary** demonstrates formulas linked to Entries. Keeping the worksheet canvas makes keyboard/cell interaction familiar.
+1. Open **Exam workbook** or **Progression workbook** directly from the sidebar. The grid fills the workspace beside the sidebar and provides cell editing and a formula bar. **Entries** contains aggregate inputs; **Summary** demonstrates formulas linked to Entries. Keeping the worksheet canvas makes keyboard/cell interaction familiar.
 2. MOED Entries uses week (ISO date), participation mode, eligible, participated, graded and sum of graded scores on a 0–100 basis. MoEV Entries uses group, entered and progressed. The pilot is seeded with synthetic rows. An Excel export uses these app-owned templates.
 3. Open **Analysis** when you need it: a right-side panel on desktop, a bottom sheet on mobile. It uses validated Entries edits directly. Duplicate week/mode, invalid dates, blank required counts or impossible numerators are flagged in Analysis and block export until corrected. MOED participation uses participated ÷ eligible; scores use sum ÷ graded. A missing mode or a zero denominator is visibly incomplete. MoEV uses progressed ÷ entered. Calculations stay deterministic; an LLM would only explain the verified results.
 4. **Download Excel** writes both tabs and linked template formulas. Excel recalculates on open. The pilot does not round-trip arbitrary edits to Summary, VBA, pivots, external-workbook links or arbitrary uploaded .xlsx. The workbook state survives navigation in this session, not a reload.

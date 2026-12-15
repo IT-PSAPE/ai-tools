@@ -1,7 +1,7 @@
-import {useEffect,useRef,useState,type ComponentProps, type MutableRefObject} from 'react'
+import {useEffect,useRef,useState,type ComponentProps, type MutableRefObject, type ReactNode} from 'react'
 import {Workbook} from '@fortune-sheet/react'
 import '@fortune-sheet/react/dist/index.css'
-import {ArrowLeft,Button,Dialog,Download,Field,PanelRight,X} from '@psape/ui'
+import {Button,Dialog,Download,Field,PanelRight,X} from '@psape/ui'
 import type { Workspace } from '@psape/domain'
 import {columns,headings,label,sheets,validated,type Value} from './model'
 import {exportWord,pct} from '../workspaces/workflow-utils'
@@ -15,6 +15,15 @@ function initial(app:Workspace,rows:Value[][]):Data{
    celldata:rows.flatMap((row,r)=>row.map((value,c)=>({r,c,v:typeof value==='object'?{f:'='+value.formula,v:value.result,m:String(value.result??''),ff:'Arial'}:{
      v:value,m:String(value),ff:'Arial',...(r===0?{bg:'#edf2ef',bl:1 as const}:{})
    }})))}))
+}
+// FortuneSheet emits an updated dense grid, while its initial seed is sparse.
+// Rebuild the seed on reopen so an early onChange cannot reinstate old cells.
+function restore(snapshot:Data):Data{
+ return snapshot.map(sheet=>sheet.data?.length?{
+  ...sheet,
+  data:undefined,
+  celldata:sheet.data.flatMap((row,r)=>row?.flatMap((v,c)=>v?[{r,c,v}]:[])??[])
+ }:sheet)
 }
 function toRows(app:Workspace,data:Data):Value[][]{
  const tab=data.find(s=>s.name==='Entries')
@@ -52,8 +61,8 @@ async function downloadXlsx(app:Workspace,rows:Value[][]){
  const url=URL.createObjectURL(new Blob([new Uint8Array(buf)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
  const link=document.createElement('a');link.href=url;link.download=app+'-pilot.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
-export function WorkbookPage({workspace,entryRows,onApply,snapshot,onBack}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;snapshot:MutableRefObject<Data|undefined>;onBack:()=>void}){
- const [source]=useState(()=>snapshot.current??initial(workspace,entryRows))
+export function WorkbookPage({workspace,entryRows,onApply,snapshot,navigationControls}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;snapshot:MutableRefObject<Data|undefined>;navigationControls:ReactNode}){
+ const [source]=useState(()=>snapshot.current?restore(snapshot.current):initial(workspace,entryRows))
  const [analysis,showAnalysis]=useState(false)
  const [small,setSmall]=useState(()=>window.matchMedia('(max-width: 720px)').matches)
  const [issue,setIssue]=useState('')
@@ -108,7 +117,7 @@ export function WorkbookPage({workspace,entryRows,onApply,snapshot,onBack}:{work
  </div>
  return <section className="workbook-editor" aria-label={label(workspace)}>
    <header className="workbook-command">
-    <button className="icon-button" aria-label="Back to chat" onClick={onBack}><ArrowLeft size={19} aria-hidden/></button>
+    {navigationControls}
     <h1>{label(workspace)}</h1>
     <div className="workbook-actions">
       <button className="quiet-button workbook-export" onClick={()=>void download()} disabled={working} aria-label="Download Excel"><Download size={17} aria-hidden/><span>{working?'Exporting…':'Download Excel'}</span></button>
@@ -117,7 +126,7 @@ export function WorkbookPage({workspace,entryRows,onApply,snapshot,onBack}:{work
    </header>
    {exportError&&<div className="workbook-banner" role="alert">{exportError}<button className="icon-button" aria-label="Dismiss export error" onClick={()=>setExportError('')}><X size={16}/></button></div>}
    <div className="workbook-canvas">
-    <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo','|','bold','italic','|','fill-color','text-color']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit onChange={update}/></div>
+    <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo','|','bold','italic']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit onChange={update}/></div>
     {analysis&&!small&&<aside className="insight-panel" aria-label="Analysis"><div className="insight-head"><h2>Analysis</h2><button className="icon-button" aria-label="Close analysis" onClick={()=>{showAnalysis(false);analysisButton.current?.focus()}}><X size={17}/></button></div>{analysisBody}</aside>}
    </div>
    {small&&<Dialog.Root open={analysis} onOpenChange={showAnalysis}><Dialog.Portal><Dialog.Backdrop className="overlay"/><Dialog.Popup className="insight-mobile" finalFocus={analysisButton}>
