@@ -88,8 +88,11 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
  // Saved entries are only reused if they still pass validation, so a bad save can't break the workbook.
  const usable=(v:unknown):v is Value[][]=>{if(!isGrid<Value[][]>(v))return false;try{validated(workspace,v);return true}catch{return false}}
  const [entries,setEntries]=useState<Value[][]>(()=>loadLocal('workbook',workspace,usable,()=>fixture(workspace)))
+ // Table rows the person is still working on (half-filled or not yet valid) survive leaving the page and reloading.
+ const [bookDraft,setBookDraft]=useState<Value[][]|null>(()=>loadLocal('workbook-draft',workspace,(v):v is Value[][]|null=>v===null||isGrid<Value[][]>(v),()=>null))
+ useEffect(()=>{saveLocal('workbook-draft',workspace,bookDraft)},[workspace,bookDraft])
  const [bookKey,setBookKey]=useState(0)
- const resetBook=()=>{workbook.current=undefined;setEntries(fixture(workspace));setBookKey(k=>k+1)}
+ const resetBook=()=>{workbook.current=undefined;setBookDraft(null);setEntries(fixture(workspace));setBookKey(k=>k+1)}
  useEffect(()=>{saveLocal('workbook',workspace,entries)},[workspace,entries])
  useEffect(()=>{if(workspace==='moed')saveLocal('education',workspace,education)},[workspace,education])
  const current=threads.find(t=>t.id===selected)??threads[0]
@@ -157,11 +160,11 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
   const header=(title:string,divider=true)=>(actions?:ReactNode)=><PageHeader controls={controls} title={title} actions={actions} divider={divider}/>
   if(view==='chat')return <ChatPage key={current.id} thread={current} setArea={area} header={title=><PageHeader controls={controls} title={title}/>}
    guidance={approved.map(r=>r.kind+': '+r.title+'\n'+r.body).join('\n\n')} memoryTitles={approved.map(r=>r.title)}
-   provider={assistant} live={model.live} modelLabel={model.label} timeoutMs={model.live?60000:8000} onFeedback={feedback}
+   provider={assistant} live={model.live} modelLabel={model.label} timeoutMs={model.live?60000:8000} onFeedback={feedback} memorySaved={saved}
    initialPrompt={starter?.id===current.id?starter.prompt:''}
    onMemory={()=>openSettings('memory')} onImages={()=>changeView('images')} onTurn={u=>{setStarter(null);update(current.id,t=>({...t,turns:[...t.turns,u]}))}} onFinish={(id,value)=>finish(current.id,id,value)}/>
   const body=view==='images'?<Images workspace={workspace} images={images} onAdd={startImage} onDelete={id=>setImages(list=>list.filter(i=>i.id!==id))} historySaved={imageHistorySaved} header={header(images.length?'Images':'',false)()}/>:
-   view==='tracking'?<Book key={bookKey} onReset={resetBook} workspace={workspace} entryRows={entries} onApply={setEntries} snapshot={workbook} header={header(toolTitle('tracking'))} onAsk={p=>askInChat(workspace==='moed'?'exam':'lesson',p)}/>:
+   view==='tracking'?<Book key={bookKey} onReset={resetBook} workspace={workspace} entryRows={entries} onApply={setEntries} draft={bookDraft} onDraft={setBookDraft} snapshot={workbook} header={header(toolTitle('tracking'))} onAsk={p=>askInChat(workspace==='moed'?'exam':'lesson',p)}/>:
    view==='feedback'&&workspace==='moev'?<Feedback model={model} guidance={asGuidance(memory.filter(r=>r.scope==='lesson'&&r.state==='active'))} header={header(toolTitle('feedback'))} review={review} onReview={setReview} onAsk={p=>askInChat('lesson',p)}/>:
    view==='education'&&workspace==='moed'?<Education rows={education} setRows={setEducation} onAsk={p=>askInChat('education',p)} header={header(toolTitle('education'))}/>:null
   const chrome=view==='images'?header(images.length?'Images':'',false)():header(toolTitle(view))()

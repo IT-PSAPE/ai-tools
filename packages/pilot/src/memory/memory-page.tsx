@@ -18,8 +18,9 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved,onDirty}:{
  const [kind,setKind]=useState<RecordKind>('Instruction')
  const [removing,setRemoving]=useState(false)
  const [leaving,setLeaving]=useState(false)
+ const [notice,setNotice]=useState('')
  const active=editing?records.find(r=>r.id===editing.id):undefined
- const open=(r?:MemoryRecord)=>{setEditing({id:r?.id??''});setTitle(r?.title??'');setBody(r?.body??'');setKind(r?.kind??'Instruction')}
+ const open=(r?:MemoryRecord)=>{setNotice('');setEditing({id:r?.id??''});setTitle(r?.title??'');setBody(r?.body??'');setKind(r?.kind??'Instruction')}
  const changeState=(state:MemoryRecord['state'])=>{
   if(!active)return
   const now=new Date().toISOString()
@@ -33,7 +34,7 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved,onDirty}:{
   const revision:MemoryRecord={id:active?.state==='draft'?active.id:crypto.randomUUID(),title:title.trim(),body:body.trim(),scope,kind,state,updated:now,replaces}
   onChange([revision,...records.filter(r=>r.id!==revision.id).map(r=>state==='active'&&r.id===replaces&&r.scope===scope?{...r,state:'archived' as const,updated:now}:r)])
   if(state==='active'){setEditing(null);return}
-  setEditing({id:revision.id});setTitle(revision.title);setBody(revision.body)
+  setEditing({id:revision.id});setTitle(revision.title);setBody(revision.body);setNotice(saved?'Draft saved. Approve it when chat should use it.':'Draft kept for now, but it couldn’t be saved in this browser.')
  }
  const remove=()=>{if(!active)return;onChange(records.filter(r=>r.id!==active.id));setEditing(null)}
  const list=records.filter(r=>r.scope===scope&&(show==='archived'?r.state==='archived':r.state!=='archived'))
@@ -58,6 +59,7 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved,onDirty}:{
     {active?.state==='draft'&&!edited&&<Button onClick={()=>changeState('active')}>Approve for chat</Button>}
     {active?.state!=='archived'&&(!active||edited)&&<Button disabled={!title.trim()||!body.trim()} onClick={()=>save('active')}>Save and approve</Button>}
    </div>
+   <p className="memory-hint" role="status">{edited?'':notice}</p>
   </form>
   <ConfirmDialog open={leaving} danger title="Discard your changes?" confirm="Discard changes" text="What you’ve typed here hasn’t been saved." onConfirm={()=>setEditing(null)} onClose={()=>setLeaving(false)}/>
   <ConfirmDialog open={removing} danger title={active?.state==='draft'?'Discard this draft?':'Delete this memory?'} confirm={active?.state==='draft'?'Discard':'Delete'}

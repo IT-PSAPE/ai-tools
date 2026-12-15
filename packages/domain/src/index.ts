@@ -15,6 +15,22 @@ export class EntryError extends Error {
 }
 const fieldLabels:Record<string,string> = {week:'Week',mode:'Mode',eligible:'Eligible',participated:'Participated',graded:'Graded',scoreTotal:'Total score',group:'Group',entered:'Entered',progressed:'Progressed'}
 const where = (row:number) => 'Row '+row+': '
+const pad = (n:number) => String(n).padStart(2,'0')
+/** Read a week typed in a common way (2026-12-01, 2026/12/1, 1 Dec 2026, or a spreadsheet date number) as YYYY-MM-DD. */
+export function readDate(raw:string|undefined):string|null {
+  const text=raw?.trim()??''
+  if(!text) return null
+  let m=/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(text)
+  if(m){const [y,mo,d]=[+m[1],+m[2],+m[3]];const t=new Date(Date.UTC(y,mo-1,d));return t.getUTCFullYear()===y&&t.getUTCMonth()===mo-1&&t.getUTCDate()===d?y+'-'+pad(mo)+'-'+pad(d):null}
+  if(/^\d{5}$/.test(text)){const t=new Date(Date.UTC(1899,11,30)+Number(text)*864e5);return t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate())}
+  if(/[a-z]/i.test(text)&&/\d{4}/.test(text)){const t=new Date(text);if(!Number.isNaN(t.getTime()))return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())}
+  return null
+}
+/** Read a participation mode typed in a common way. */
+export function readMode(raw:string|undefined):Mode|null {
+  const text=(raw??'').trim().toLowerCase().replace(/[\s_]+/g,'-')
+  return text==='in-person'||text==='inperson'||text==='person'?'in-person':text==='online'||text==='on-line'?'online':null
+}
 const amount = (raw:string|undefined,field:string,row=0,whole=true) => {
   const label=fieldLabels[field]??field
   if(!raw?.trim()) throw new EntryError(where(row)+'enter a number for '+label+'.',row,field)
@@ -26,9 +42,9 @@ const amount = (raw:string|undefined,field:string,row=0,whole=true) => {
 export function examRows(rows:Record<string,string>[]):ExamRow[] {
   const seen=new Set<string>()
   return rows.map((r,i)=>{
-    const row=i+1, {week,mode}=r
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(week??'') || !Number.isFinite(Date.parse(week)) || new Date(week).toISOString().slice(0,10)!==week) throw new EntryError(where(row)+'choose the date for Week.',row,'week')
-    if(mode!=='in-person'&&mode!=='online') throw new EntryError(where(row)+'choose In person or Online for Mode.',row,'mode')
+    const row=i+1, week=readDate(r.week), mode=readMode(r.mode)
+    if(!week) throw new EntryError(where(row)+'write Week as a date, like 2026-12-01.',row,'week')
+    if(!mode) throw new EntryError(where(row)+'write Mode as In person or Online.',row,'mode')
     const eligible=amount(r.eligible,'eligible',row), participated=amount(r.participated,'participated',row), graded=amount(r.graded,'graded',row),scoreTotal=amount(r.scoreTotal,'scoreTotal',row,false)
     if(seen.has(week+mode)) throw new EntryError(where(row)+'this week and mode are already in an earlier row. Keep one row for each, a duplicate is not allowed.',row,'mode')
     seen.add(week+mode)

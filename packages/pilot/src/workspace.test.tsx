@@ -258,3 +258,22 @@ it('asks before closing Settings with unsaved memory edits',async()=>{
  await user.click(within(await screen.findByRole('alertdialog',{name:'Discard your changes?'})).getByRole('button',{name:'Discard changes'}))
  await waitFor(()=>expect(screen.queryByRole('heading',{name:'Settings'})).toBeNull())
 })
+
+it('edits education rows in a table, explains a wrong row and can undo the save',async()=>{
+ const user=userEvent.setup()
+ render(<App workspace="moed"/>)
+ await user.click(screen.getByRole('button',{name:'Education'}))
+ await user.click(await screen.findByRole('button',{name:'Edit data'}))
+ const attended=screen.getByRole('textbox',{name:'Attended, row 1'}) as HTMLInputElement
+ const before=attended.value
+ fireEvent.change(attended,{target:{value:'999'}})
+ await user.click(screen.getByRole('button',{name:'Save changes'}))
+ expect(await screen.findByText(/^Row 1: Attended can’t be more than Expected/)).toBeTruthy()
+ expect(attended.getAttribute('aria-invalid')).toBe('true')
+ fireEvent.change(attended,{target:{value:'1'}})
+ await user.click(screen.getByRole('button',{name:'Save changes'}))
+ expect(await screen.findByText('Saved your changes.')).toBeTruthy()
+ await user.click(screen.getByRole('button',{name:'Undo'}))
+ await user.click(screen.getByRole('button',{name:'Edit data'}))
+ expect((screen.getByRole('textbox',{name:'Attended, row 1'}) as HTMLInputElement).value).toBe(before)
+})

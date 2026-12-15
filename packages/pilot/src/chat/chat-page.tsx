@@ -20,9 +20,9 @@ const phrases:Record<string,string>={'Exam comparison':'checked exam figures','E
 const stepSummary=(labels:string[])=>{const p=[...new Set(labels.map(l=>phrases[l]??l.toLowerCase()))];const t=p.length>1?p.slice(0,-1).join(', ')+' and '+p.at(-1):p[0];return t[0].toUpperCase()+t.slice(1)}
 const documentText=(d:Artifact)=>d.sections.map(s=>s.heading+'\n'+s.body).join('\n\n')
 
-export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImages,setArea,onTurn,onFinish,provider=localPreview,timeoutMs=8000,onFeedback,initialPrompt=''}:{
+export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImages,setArea,onTurn,onFinish,provider=localPreview,timeoutMs=8000,onFeedback,initialPrompt='',memorySaved=true}:{
  thread:Thread;header?:(title:string)=>ReactNode;guidance?:string;memoryTitles:string[];onMemory:()=>void;onImages:()=>void;setArea:(area:Area)=>void;
- onTurn:(turn:Turn)=>void;onFinish:(id:string,update:Partial<Turn>)=>void;provider?:DraftProvider;live?:boolean;modelLabel?:string;timeoutMs?:number;onFeedback?:SaveFeedback;initialPrompt?:string
+ onTurn:(turn:Turn)=>void;onFinish:(id:string,update:Partial<Turn>)=>void;provider?:DraftProvider;live?:boolean;modelLabel?:string;timeoutMs?:number;onFeedback?:SaveFeedback;initialPrompt?:string;memorySaved?:boolean
 }) {
  const [prompt,setPromptState]=useState(()=>initialPrompt||drafts.get(thread.id)||'')
  const setPrompt=(v:string)=>{drafts.set(thread.id,v);setPromptState(v)}
@@ -121,7 +121,7 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
          <IconButton size="sm" label="Good example" onClick={()=>onFeedback(t,'example')}><ThumbsUp size={15} aria-hidden/></IconButton>
          <IconButton size="sm" label="Correct it" aria-expanded={correcting===t.id} onClick={()=>setCorrecting(c=>c===t.id?'':t.id)}><PencilLine size={15} aria-hidden/></IconButton>
         </>}
-        {t.saved&&<span role="status" className="reply-saved"><Check size={14} aria-hidden/>{t.saved==='example'?'Saved as an example draft':'Correction saved as a draft'}<button type="button" className="reply-saved-link" onClick={onMemory}>Review in Memory</button></span>}
+        {t.saved&&<span role="status" className="reply-saved"><Check size={14} aria-hidden/>{!memorySaved?'Added to Memory for now, but it couldn’t be saved in this browser':t.saved==='example'?'Saved as an example draft':'Correction saved as a draft'}<button type="button" className="reply-saved-link" onClick={onMemory}>Review in Memory</button></span>}
        </div>
        {correcting===t.id&&<form className="correction" onSubmit={e=>{e.preventDefault();const v=String(new FormData(e.currentTarget).get('correction')??'').trim();if(v){onFeedback?.(t,'correction',v);setCorrecting('')}else setFixError('Write what the answer should have said.')}}>
         <label className="ui-field-label" htmlFor={'fix-'+t.id}>What should the answer have said?</label>

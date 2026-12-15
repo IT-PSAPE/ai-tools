@@ -130,10 +130,11 @@ function ChatList(p:NavigationProps){
  return <div className="nav-lists">
   {g.pinned.length>0&&<nav aria-label="Pinned chats" className="nav-section"><h2>Pinned</h2>{rows(g.pinned)}</nav>}
   <nav aria-label="Projects" className="nav-section">
-   <div className="nav-heading"><h2>Projects</h2><IconButton size="sm" label="New project" onClick={()=>setPending({kind:'project'})}><FolderPlus size={15} aria-hidden/></IconButton></div>
+   <div className="nav-heading"><h2>Projects</h2>{g.projects.length>0&&<IconButton size="sm" label="New project" onClick={()=>setPending({kind:'project'})}><FolderPlus size={15} aria-hidden/></IconButton>}</div>
    {g.projects.map(({project,threads})=><ProjectGroup key={project.id} project={project} count={threads.length} onRename={()=>setPending({kind:'project-rename',project})} onDelete={()=>setPending({kind:'project-delete',project})}>
     {threads.length?rows(threads):<p className="nav-empty">Move a chat here from its menu.</p>}
    </ProjectGroup>)}
+   {g.projects.length===0&&<button className="nav-more" onClick={()=>setPending({kind:'project'})}><FolderPlus size={15} aria-hidden/>New project</button>}
   </nav>
   <nav aria-label="Your chats" className="nav-section">
    <h2>Chats</h2>

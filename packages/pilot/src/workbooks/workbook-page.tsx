@@ -1,16 +1,15 @@
 import {useEffect,useRef,useState,type ComponentProps,type MutableRefObject,type ReactNode} from 'react'
 import {Workbook} from '@fortune-sheet/react'
 import '@fortune-sheet/react/dist/index.css'
-import {Alert,Bar,Button,ChevronDown,ConfirmDialog,Dialog,Download,FileText,IconButton,Input,Menu,MenuItem,MenuPopup,MessageSquare,PanelRight,Plus,RotateCcw,Segmented,Stat,Trash2,X} from '@psape/ui'
-import {EntryError,type Workspace} from '@psape/domain'
+import {Alert,Bar,Button,ChevronDown,ConfirmDialog,Dialog,Download,FileText,IconButton,Menu,MenuItem,MenuPopup,MessageSquare,PanelRight,RotateCcw,Segmented,Stat,X} from '@psape/ui'
+import {EntryError,readDate,readMode,type Workspace} from '@psape/domain'
 import {columns,headings,label,sheets,validated,type Value} from './model'
 import {dateLabel,exportWord,PageAlert,pct} from '../workspaces/workflow-utils'
+import {EntryTable,blank,type Problem} from '../entry-table'
 
 export type WorkbookSnapshot=ComponentProps<typeof Workbook>['data']
 type Data=WorkbookSnapshot
 const maxRows=100
-type Problem={message:string;row?:number;field?:string}
-const blank=(row:Value[])=>row.every(v=>v===''||v==null)
 /** Read a validation error and point it at the row the person sees: a table row, or a sheet row under the headings. */
 function problemOf(e:unknown,rowNumber:(entry:number)=>number):Problem{
  if(e instanceof EntryError&&e.row){const row=rowNumber(e.row);return {message:e.message.replace(/^Row \d+:/,'Row '+row+':'),row,field:e.field}}
@@ -46,6 +45,8 @@ function toRows(app:Workspace,data:Data):Value[][]{
    if(r>maxRows)throw Error('The pilot supports 100 entry rows.')
    let line=grid.get(r);if(!line){line=new Map();grid.set(r,line)}
    const numericColumn=app==='moed'?c>=2:c>=1
+   // Week and Mode typed in a common way are stored in one form.
+   if(app==='moed'&&r>0&&(c===0||c===1)&&(typeof value==='string'||typeof value==='number')){line.set(c,(c===0?readDate(String(value)):readMode(String(value)))??value as Value);return}
    line.set(c,r>0&&numericColumn&&typeof value==='string'&&/^\d+(?:\.\d+)?$/.test(value.trim())?Number(value):value as Value)
  }
  if(tab.data?.length)tab.data.forEach((row,r)=>row?.forEach((cell,c)=>save(r,c,cell)))
@@ -69,35 +70,11 @@ async function downloadXlsx(app:Workspace,rows:Value[][]){
  const url=URL.createObjectURL(new Blob([new Uint8Array(buf)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
  const link=document.createElement('a');link.href=url;link.download=app+'-pilot.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
-/** The same entries as an HTML table with labelled inputs, for screen readers, keyboards and phones. */
-function EntryTable({workspace,rows,onRows,problem}:{workspace:Workspace;rows:Value[][];onRows:(rows:Value[][])=>void;problem?:Problem}){
- const heads=headings(workspace),keys=columns(workspace),numeric=(c:number)=>workspace==='moed'?c>=2:c>=1
- const set=(r:number,c:number,raw:string)=>onRows(rows.map((row,i)=>i!==r?row:row.map((v,j)=>j!==c?v:numeric(c)&&raw.trim()!==''&&Number.isFinite(Number(raw))?Number(raw):raw)))
- const cell=(row:Value[],r:number,c:number)=>{
-  const h=heads[c],value=typeof row[c]==='object'?'':String(row[c]??''),invalid=problem?.row===r+1&&problem.field===keys[c]
-  const common={'aria-label':h+', row '+(r+1),'aria-invalid':invalid||undefined,'aria-describedby':invalid?'entry-problem':undefined}
-  if(keys[c]==='week')return <Input className="cell-input" type="date" {...common} value={value} onChange={e=>set(r,c,e.target.value)}/>
-  if(keys[c]==='mode')return <select className="ui-input cell-input" {...common} value={value} onChange={e=>set(r,c,e.target.value)}>
-   <option value="" disabled>Choose</option><option value="in-person">In person</option><option value="online">Online</option></select>
-  return <Input className="cell-input" {...common} inputMode={numeric(c)?'decimal':undefined} value={value} onChange={e=>set(r,c,e.target.value)}/>
- }
- return <div className="entry-table">
-  <div className="table-scroll"><table className="ui-table">
-   <caption className="sr-only">Entries</caption>
-   <thead><tr>{heads.map(h=><th key={h} scope="col">{h}</th>)}<th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
-   <tbody>{rows.map((row,r)=><tr key={r} data-blank={blank(row)||undefined}>{heads.map((h,c)=><td key={h}>{cell(row,r,c)}</td>)}
-    <td><IconButton size="sm" label={'Remove row '+(r+1)} disabled={rows.length<=1} onClick={()=>onRows(rows.filter((_,i)=>i!==r))}><Trash2 size={15} aria-hidden/></IconButton></td></tr>)}</tbody>
-  </table></div>
-  <div className="entry-foot">
-   <Button variant="ghost" size="sm" disabled={rows.length>=maxRows} onClick={()=>onRows([...rows,heads.map(()=>'')])}><Plus size={15} aria-hidden/>Add row</Button>
-   {rows.some(blank)&&<span className="entry-hint">Empty rows are left out until you fill them in.</span>}
-  </div>
- </div>
-}
-export function WorkbookPage({workspace,entryRows,onApply,snapshot,header,onAsk,onReset}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;snapshot:MutableRefObject<Data|undefined>;header:(actions:ReactNode)=>ReactNode;onAsk:(prompt:string)=>void;onReset:()=>void}){
+const tableColumns=(app:Workspace)=>columns(app).map((key,i)=>({key,label:headings(app)[i],kind:key==='week'?'date' as const:key==='mode'?'mode' as const:(app==='moed'?i>=2:i>=1)?'number' as const:'text' as const}))
+export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,snapshot,header,onAsk,onReset}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;draft?:Value[][]|null;onDraft?:(rows:Value[][]|null)=>void;snapshot:MutableRefObject<Data|undefined>;header:(actions:ReactNode)=>ReactNode;onAsk:(prompt:string)=>void;onReset:()=>void}){
  const [source,setSource]=useState(()=>snapshot.current?restore(snapshot.current):initial(workspace,entryRows))
- const [view,setView]=useState<'sheet'|'table'>(()=>window.matchMedia('(max-width: 900px)').matches?'table':'sheet')
- const [tableRows,setTableRows]=useState<Value[][]>(entryRows)
+ const [view,setView]=useState<'sheet'|'table'>(()=>draft||window.matchMedia('(max-width: 900px)').matches?'table':'sheet')
+ const [tableRows,setTableRows]=useState<Value[][]>(draft??entryRows)
  const [analysis,showAnalysis]=useState(()=>!window.matchMedia('(max-width: 900px)').matches)
  const [resetting,setResetting]=useState(false)
  const [small,setSmall]=useState(()=>window.matchMedia('(max-width: 900px)').matches)
@@ -131,15 +108,23 @@ export function WorkbookPage({workspace,entryRows,onApply,snapshot,header,onAsk,
  const editTable=(rows:Value[][])=>{
    setTableRows(rows)
    const filled=rows.map((row,i)=>({row,i})).filter(({row})=>!blank(row))
-   try{const entries=filled.map(f=>f.row);validated(workspace,entries);const key=JSON.stringify(entries);if(key!==latestValid.current){latestValid.current=key;onApply(entries)};setProblem(null)}
-   catch(e){setProblem(problemOf(e,n=>(filled[n-1]?.i??n-1)+1))}
+   try{const entries=filled.map(f=>f.row);validated(workspace,entries);const key=JSON.stringify(entries);if(key!==latestValid.current){latestValid.current=key;onApply(entries)};setProblem(null);onDraft?.(filled.length<rows.length?rows:null)}
+   catch(e){setProblem(problemOf(e,n=>(filled[n-1]?.i??n-1)+1));onDraft?.(rows)}
  }
  const switchView=(next:'sheet'|'table')=>{
    if(next===view)return
-   if(next==='table'){let rows:Value[][];try{rows=toRows(workspace,latest.current)}catch{rows=JSON.parse(latestValid.current)};editTable(rows)}
+   if(next==='table'){
+     let rows:Value[][]
+     // A sheet that can't be read as rows stays a sheet, so nothing typed there is dropped.
+     try{rows=toRows(workspace,latest.current)}catch(e){setProblem(problemOf(e,n=>n+1));return}
+     editTable(rows)
+   }
    else{const fresh=initial(workspace,tableRows.filter(r=>!blank(r)));snapshot.current=undefined;latest.current=fresh;setSource(fresh)}
    setView(next)
  }
+ // Reopening with a saved draft shows its problem straight away.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ useEffect(()=>{if(draft)editTable(draft)},[])
  const download=async()=>{
    setWorking(true);setExportError('')
    try{await downloadXlsx(workspace,view==='table'?(()=>{const rows=tableRows.filter(r=>!blank(r));validated(workspace,rows);return rows})():readCurrent())}
@@ -194,7 +179,7 @@ export function WorkbookPage({workspace,entryRows,onApply,snapshot,header,onAsk,
    <div className="workbook-canvas">
     <div className="workbook-main">
      <div className="workbook-bar"><Segmented label="Entry view" value={view} onChange={switchView} options={[{value:'sheet',label:'Sheet'},{value:'table',label:'Table'}]}/></div>
-     {view==='table'?<EntryTable workspace={workspace} rows={tableRows} onRows={editTable} problem={problem??undefined}/>:
+     {view==='table'?<EntryTable columns={tableColumns(workspace)} rows={tableRows} onRows={editTable} problem={problem??undefined} maxRows={maxRows}/>:
      <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo','|','bold','italic']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit onChange={update}/></div>}
     </div>
     {analysis&&!small&&<aside className="insight-panel" aria-label="Analysis"><div className="insight-head"><h2>Analysis</h2><IconButton size="sm" label="Close analysis" onClick={()=>{showAnalysis(false);analysisButton.current?.focus()}}><X size={16} aria-hidden/></IconButton></div>{analysisBody}</aside>}
