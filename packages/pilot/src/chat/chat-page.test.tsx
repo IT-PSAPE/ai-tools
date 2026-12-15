@@ -14,7 +14,7 @@ it('shows a queued prompt immediately and retries only that turn after a timeout
    .mockResolvedValueOnce({text:'Reviewed preview.',provider:'local-preview',requiresReview:true})
  function Demo(){
    const [turns,setTurns]=useState<Turn[]>([])
-   return <ChatPage thread={{id:'t',workspace:'moev',area:'lesson',turns}} guidance="" memoryTitles={[]} onMemory={()=>{}} setArea={()=>{}}
+   return <ChatPage thread={{id:'t',workspace:'moev',area:'lesson',turns}} guidance="" memoryTitles={[]} onMemory={()=>{}} onImages={()=>{}} setArea={()=>{}}
      onTurn={t=>setTurns(prev=>[...prev,t])} onFinish={(id,update)=>setTurns(prev=>prev.map(t=>t.id===id?{...t,...update}:t))} provider={{draft}}/>
  }
  render(<Demo/>)

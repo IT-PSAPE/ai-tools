@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {BookOpen,ChartNoAxesCombined,ClipboardCheck,Composer,Settings2,Button} from '@psape/ui'
+import {ImageIcon,BookOpen,ChartNoAxesCombined,ClipboardCheck,Composer,Settings2,Button} from '@psape/ui'
 import {localPreview,type Area,type DraftProvider} from '@psape/ai'
 import {areaLabel,type Thread,type Turn} from './conversations'
 
@@ -7,8 +7,8 @@ const suggestions={
  moev:[{label:'Review a BB lesson',text:'Help me review a synthetic lesson response against a checklist.',Icon:ClipboardCheck},{label:'Explain progression',text:'Help me explain the progression figures for a set of groups.',Icon:ChartNoAxesCombined}],
  moed:[{label:'Draft an exam update',text:'Help me draft a weekly exam performance update.',Icon:ChartNoAxesCombined},{label:'Plan an education follow-up',text:'Help me turn attendance and assignment observations into next steps.',Icon:BookOpen}]
 }
-export function ChatPage({thread,guidance,memoryTitles,onMemory,setArea,onTurn,onFinish,provider=localPreview}:{
- thread:Thread;guidance:string;memoryTitles:string[];onMemory:()=>void;setArea:(area:Area)=>void;
+export function ChatPage({thread,guidance,memoryTitles,onMemory,onImages,setArea,onTurn,onFinish,provider=localPreview}:{
+ thread:Thread;guidance:string;memoryTitles:string[];onMemory:()=>void;onImages:()=>void;setArea:(area:Area)=>void;
  onTurn:(turn:Turn)=>void;onFinish:(id:string,update:Pick<Turn,'response'|'failed'>)=>void;provider?:DraftProvider;
 }) {
  const [prompt,setPrompt]=useState('')
@@ -53,14 +53,15 @@ export function ChatPage({thread,guidance,memoryTitles,onMemory,setArea,onTurn,o
      <div className="flex flex-wrap items-center gap-2">
       {thread.workspace==='moed'&&<label className="context-pill"><span className="sr-only">Chat area</span><select value={thread.area} disabled={!empty} onChange={e=>setArea(e.target.value as Area)}><option value="exam">Exam</option><option value="education">Education</option></select></label>}
       {thread.workspace==='moev'&&<span className="context-pill">Lesson</span>}
-      <button type="button" className="quiet-button" onClick={onMemory}><Settings2 size={16} aria-hidden/>Guidance · {memoryTitles.length} active</button>
+      <button type="button" className="quiet-button" onClick={onMemory}><Settings2 size={16} aria-hidden/>Guidance</button>
+      <button type="button" className="quiet-button" onClick={onImages}><ImageIcon size={16} aria-hidden/>Create image</button>
      </div>
      <Composer.Send disabled={!prompt.trim()||!!pending}/>
     </Composer.Toolbar>
    </Composer.Root>
    {empty&&<div className="suggestions">{suggestions[thread.workspace].map(({label,text,Icon})=><button className="suggestion" key={label} onClick={()=>{setPrompt(text);input.current?.focus()}}><Icon aria-hidden size={15}/>{label}</button>)}</div>}
-   {memoryTitles.length>0&&<p className="preview-note">Approved context: {memoryTitles.join(" · ")}</p>}
-   <p className="preview-note">Pilot preview. Replies are simulated. Use synthetic or de-identified data only.</p>
+   {memoryTitles.length>0&&<details className="context-details"><summary>Context available</summary><p>Approved context: {memoryTitles.join(" · ")}</p></details>}
+   <p className="preview-note">Demo replies. No AI provider is connected.</p>
    </div></div>
  </section>
 }

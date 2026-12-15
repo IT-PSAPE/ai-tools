@@ -1,10 +1,12 @@
-import {Component,lazy,Suspense,useState,type ReactNode} from 'react'
+import {Component,lazy,Suspense,useRef,useState,type ReactNode} from 'react'
 import type {Workspace} from '@psape/domain'
 import type {Area} from '@psape/ai'
 import {AppShell,type View} from './navigation'
 import {ChatPage} from './chat/chat-page'
 import {makeThread,type Thread,type Turn} from './chat/conversations'
 import {eligible,loadMemory,storageKey,type MemoryRecord} from './memory/model'
+import type { ImageTrial } from './images/image-studio'
+import type { WorkbookSnapshot } from './workbooks/workbook-page'
 import {fixture,type Value} from './workbooks/model'
 import './styles.css'
 
@@ -12,7 +14,9 @@ const loadBook=()=>import('./workbooks/workbook-page')
 const loadMemoryPage=()=>import('./memory/memory-page')
 const loadEV=()=>import('./workspaces/moev')
 const loadED=()=>import('./workspaces/moed')
-const loaders={tracking:loadBook,memory:loadMemoryPage,feedback:loadEV,education:loadED}
+const loadImages=()=>import('./images/image-studio')
+const Images=lazy(()=>loadImages().then(m=>({default:m.ImageStudio})))
+const loaders={images:loadImages,tracking:loadBook,memory:loadMemoryPage,feedback:loadEV,education:loadED}
 const Book=lazy(()=>loadBook().then(m=>({default:m.WorkbookPage})))
 const Memory=lazy(()=>loadMemoryPage().then(m=>({default:m.MemoryPage})))
 const Feedback=lazy(()=>loadEV().then(m=>({default:m.LessonFeedback})))
@@ -24,12 +28,15 @@ class ToolBoundary extends Component<{children:ReactNode},{failed:boolean}>{
 }
 export function App({workspace}:{workspace:Workspace}){
  const [view,setView]=useState<View>('chat')
+ const [fromChat,setFromChat]=useState(false)
  const [desktopOpen,setDesktopOpen]=useState(true)
  const [mobileOpen,setMobileOpen]=useState(false)
  const [threads,setThreads]=useState<Thread[]>(()=>[makeThread(workspace)])
  const [selected,setSelected]=useState('')
  const [memory,setMemory]=useState<MemoryRecord[]>(()=>loadMemory(workspace))
  const [saved,setSaved]=useState(true)
+ const [images,setImages]=useState<ImageTrial[]>([])
+ const workbook=useRef<WorkbookSnapshot|undefined>(undefined)
  const [entries,setEntries]=useState<Value[][]>(()=>fixture(workspace))
  const current=threads.find(t=>t.id===selected)??threads[0]
  const update=(id:string,fn:(t:Thread)=>Thread)=>setThreads(ts=>ts.map(t=>t.id===id?fn(t):t))
@@ -41,17 +48,19 @@ export function App({workspace}:{workspace:Workspace}){
    setThreads(ts=>[t,...ts]);selectChat(t.id)
  }
  const warm=(v:View)=>{if(v!=='chat')void loaders[v]().catch(()=>{})}
- const changeView=(v:View)=>{warm(v);setView(v);setMobileOpen(false)}
+ const changeView=(v:View,contextual=false)=>{warm(v);setFromChat(contextual);setView(v);setMobileOpen(false)}
+ const returnToConversation=fromChat?()=>selectChat(current.id):undefined
  const approved=eligible(memory,current.area)
  const area=(value:Area)=>update(current.id,t=>({...t,area:value}))
  const persist=(value:MemoryRecord[])=>{setMemory(value);try{localStorage.setItem(storageKey(workspace),JSON.stringify(value));setSaved(true)}catch{setSaved(false)}}
+ if(view==='tracking')return <ToolBoundary><Suspense fallback={<div className="book-loading"><button onClick={()=>selectChat(current.id)}>Back to chat</button><p role="status">Opening workbook…</p></div>}><Book workspace={workspace} entryRows={entries} onApply={setEntries} snapshot={workbook} onBack={()=>selectChat(current.id)}/></Suspense></ToolBoundary>
  return <AppShell nav={{workspace,view,threads:threads.filter(t=>t.turns.length),activeId:current.id,newChat:addChat,changeView,selectChat,warm}}
  open={desktopOpen} changeOpen={()=>setDesktopOpen(v=>!v)} mobileOpen={mobileOpen} changeMobile={setMobileOpen}>
   {view==='chat'?<ChatPage key={current.id} thread={current} setArea={area}
    guidance={approved.map(r=>r.kind+': '+r.title+'\n'+r.body).join('\n\n')} memoryTitles={approved.map(r=>r.title)}
-   onMemory={()=>changeView('memory')} onTurn={u=>update(current.id,t=>({...t,turns:[...t.turns,u]}))} onFinish={(id,value)=>finish(current.id,id,value)}/>:
-  <div className={'tool-view stack '+(view==='tracking'||view==='memory'?'wide-view':'')}><ToolBoundary key={view}><Suspense fallback={<div className="panel" role="status">Opening {view==='tracking'?'workbook':view}…</div>}>
-   {view==='tracking'?<Book workspace={workspace} entryRows={entries} onApply={setEntries}/>:view==='memory'?<Memory workspace={workspace} records={memory} onChange={persist} saved={saved} fromArea={current.area} onBack={()=>selectChat(current.id)}/>:view==='feedback'&&workspace==='moev'?<Feedback/>:view==='education'&&workspace==='moed'?<Education/>:null}
+   onMemory={()=>changeView('memory',true)} onImages={()=>changeView('images',true)} onTurn={u=>update(current.id,t=>({...t,turns:[...t.turns,u]}))} onFinish={(id,value)=>finish(current.id,id,value)}/>:
+  <div className={'tool-view stack '+(view==='memory'||view==='images'?'wide-view':'')}><ToolBoundary key={view}><Suspense fallback={<div className="panel" role="status">Opening {view}…</div>}>
+   {view==='images'?<Images images={images} onAdd={image=>setImages(prev=>[image,...prev].slice(0,12))} onBack={returnToConversation}/>:view==='memory'?<Memory workspace={workspace} records={memory} onChange={persist} saved={saved} fromArea={current.area} onBack={returnToConversation}/>:view==='feedback'&&workspace==='moev'?<Feedback/>:view==='education'&&workspace==='moed'?<Education/>:null}
   </Suspense></ToolBoundary></div>}
  </AppShell>
 }
