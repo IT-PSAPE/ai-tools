@@ -1,9 +1,9 @@
-import {useEffect,useRef,useState,type ComponentProps,type MutableRefObject,type ReactNode} from 'react'
-import {Workbook} from '@fortune-sheet/react'
+import {useEffect,useRef,useState,type ComponentProps,type KeyboardEvent,type MutableRefObject,type ReactNode} from 'react'
+import {Workbook,type WorkbookInstance} from '@fortune-sheet/react'
 import '@fortune-sheet/react/dist/index.css'
 import {Alert,Bar,Button,ChevronDown,ConfirmDialog,Dialog,Download,FileText,IconButton,Menu,MenuItem,MenuPopup,MessageSquare,PanelRight,RotateCcw,Segmented,Stat,X} from '@psape/ui'
 import {EntryError,readDate,readMode,type Workspace} from '@psape/domain'
-import {columns,headings,label,sheets,validated,type Value} from './model'
+import {columns,headings,label,maxRows,sheets,validated,type Value} from './model'
 import {dateLabel,exportWord,PageAlert,pct} from '../workspaces/workflow-utils'
 import {EntryTable,blank,type Problem} from '../entry-table'
 import {loadLocal,saveLocal} from '../local-data'
@@ -12,7 +12,6 @@ export type WorkbookSnapshot=ComponentProps<typeof Workbook>['data']
 type Data=WorkbookSnapshot
 /** Rows still being worked on (half-filled or not yet valid) and the view they were typed in. */
 export type EntryDraft={rows:Value[][];view:'sheet'|'table'}
-const maxRows=100
 /** Read a validation error and point it at the row the person sees: a table row, or a sheet row under the headings. */
 function problemOf(e:unknown,rowNumber:(entry:number)=>number):Problem{
  if(e instanceof EntryError&&e.row){const row=rowNumber(e.row);return {message:e.message.replace(/^Row \d+:/,'Row '+row+':'),row,field:e.field}}
@@ -110,6 +109,16 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
   beforeDeleteSheet:()=>{setLocked('This workbook keeps two sheets: Entries and Summary.');return false},
   beforeUpdateSheetName:()=>false,
  }).current
+ const book=useRef<WorkbookInstance>(null)
+ // Delete and Backspace clear cells without asking the sheet's hooks, so the locked cells are guarded here too.
+ const guardKeys=(e:KeyboardEvent<HTMLDivElement>)=>{
+   if(e.key!=='Delete'&&e.key!=='Backspace')return
+   const box=e.currentTarget.querySelector<HTMLElement>('.luckysheet-input-box')
+   if(box&&box.style.zIndex!=='-1'&&box.style.zIndex!=='')return
+   const why=activeSheet.current!=='Entries'?'The Summary sheet works itself out from Entries, so it can’t be cleared.'
+    :book.current?.getSelection()?.some(s=>s.row[0]===0)?'The column headings stay as they are. Select the rows under them to clear entries.':''
+   if(why){e.preventDefault();e.stopPropagation();setLocked(why)}
+ }
  useEffect(()=>{
    const mq=window.matchMedia('(max-width: 900px)')
    const update=()=>{setSmall(mq.matches);if(mq.matches)showAnalysis(false)}
@@ -126,7 +135,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    latest.current=next;snapshot.current=next
    try{
      const rows=readCurrent(),key=JSON.stringify(rows)
-     if(key!==latestValid.current){latestValid.current=key;onApply(rows)}
+     if(key!==latestValid.current){latestValid.current=key;setLocked('');onApply(rows)}
      setProblem(null);onDraft?.(null)
    }catch(e){
      setProblem(problemOf(e,n=>n+1))
@@ -217,7 +226,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
     <div className="workbook-main">
      {small&&<div className="workbook-bar">{viewSwitch}</div>}
      {view==='table'?<EntryTable columns={tableColumns(workspace)} rows={tableRows} onRows={editTable} problem={problem??undefined} maxRows={maxRows}/>:
-     <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo']} cellContextMenu={['copy','paste','|','clear']} headerContextMenu={['copy','paste']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit hooks={hooks} onChange={update}/></div>}
+     <div className="workbook-stage" onKeyDownCapture={guardKeys}><Workbook ref={book} data={source} toolbarItems={['undo','redo']} cellContextMenu={['copy','paste']} headerContextMenu={['copy','paste']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit hooks={hooks} onChange={update}/></div>}
     </div>
     {analysis&&!small&&<aside className="insight-panel" aria-label="Analysis"><div className="insight-head"><h2>Analysis</h2><IconButton size="sm" label="Close analysis" onClick={()=>{showAnalysis(false);analysisButton.current?.focus()}}><X size={16} aria-hidden/></IconButton></div>{analysisBody}</aside>}
    </div>

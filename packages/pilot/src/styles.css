@@ -62,7 +62,7 @@ h1,h2{font-family:var(--font-display)}
 .mobile-drawer[data-starting-style],.mobile-drawer[data-ending-style]{translate:-100% 0}
 
 /* ---------- Page header (every page) ---------- */
-.page-header{display:flex;align-items:center;gap:var(--s2);height:var(--header-h);flex:none;padding:0 var(--s4) 0 calc(var(--gutter) - var(--s2))}
+.page-header{display:flex;align-items:center;gap:var(--s2);height:var(--header-h);flex:none;padding:0 calc(var(--gutter) - var(--s2))}
 .page-header[data-divider]{border-bottom:1px solid var(--line)}
 .page-title{--title-inset:var(--s2);flex:1;min-width:0;padding-left:var(--title-inset);font-family:var(--font-display);font-size:var(--t-lg);font-weight:650;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .page-actions{display:flex;align-items:center;gap:var(--s2);flex:none}
@@ -198,10 +198,10 @@ a.ui-btn{text-decoration:none}
 .data-table{width:100%;border-collapse:collapse;margin-top:var(--s3);font-size:var(--t-sm)}
 .data-table th{padding:var(--s2) var(--s5);text-align:left;font-size:var(--t-xs);font-weight:600;color:var(--ink-3);border-bottom:1px solid var(--line)}
 .data-table td{padding:var(--s3) var(--s5);border-bottom:1px solid var(--line);vertical-align:middle}
-.data-table tr:last-child td{border-bottom:0}
+.data-table tbody tr:last-child td{border-bottom:0}
 .data-table td:first-child,.data-table tbody th{font-weight:600;white-space:nowrap}
 .data-table tbody th{padding:var(--s3) var(--s5);font-size:var(--t-sm);color:var(--ink);text-align:left;border-bottom:1px solid var(--line)}
-.data-table tr:last-child th{border-bottom:0}
+.data-table tbody tr:last-child th{border-bottom:0}
 .table-scroll{overflow-x:auto}
 .meter-cell{display:grid;grid-template-columns:minmax(60px,1fr) 44px minmax(72px,auto);align-items:center;gap:var(--s3);font-variant-numeric:tabular-nums}
 .meter-cell>span{text-align:right}
@@ -331,6 +331,8 @@ select.cell-input{min-width:130px}
 .memory-row:hover{background:var(--sunken)}
 .memory-hint{font-size:var(--t-xs);color:var(--ink-3);text-align:right}
 .memory-hint:empty{display:none}
+.memory-done{font-size:var(--t-sm);color:var(--ink-2)}
+.memory-done:empty{display:none}
 .memory-row:focus-visible{outline-offset:-2px;border-radius:0}
 .memory-row>svg{color:var(--ink-3);flex:none}
 .memory-row-text{display:grid;flex:1;min-width:0}

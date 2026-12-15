@@ -16,7 +16,7 @@ export function EntryTable({columns,rows,onRows,problem,maxRows=100,caption='Ent
  const cell=(row:Cell[],r:number,c:number)=>{
   const col=columns[c],raw=row[c],formula=typeof raw==='object'&&raw!==null,value=formula?String(raw.result??''):String(raw??'')
   const invalid=problem?.row===r+1&&(!problem.field||problem.field===col.key)
-  const common={readOnly:formula||undefined,title:formula?'Worked out by a formula in the sheet':undefined,'aria-label':col.label+', row '+(r+1),'aria-invalid':invalid||undefined,'aria-describedby':invalid?'entry-problem':undefined}
+  const common={title:formula?'Worked out by a formula in the sheet. Type a number to replace it.':undefined,'aria-label':col.label+', row '+(r+1),'aria-invalid':invalid||undefined,'aria-describedby':invalid?'entry-problem':undefined}
   if(col.kind==='date')return <Input className="cell-input" type="date" {...common} value={value} onChange={e=>set(r,c,e.target.value)}/>
   if(col.kind==='mode')return <select className="ui-input cell-input" {...common} value={value} onChange={e=>set(r,c,e.target.value)}>
    <option value="" disabled>Choose</option><option value="in-person">In person</option><option value="online">Online</option></select>

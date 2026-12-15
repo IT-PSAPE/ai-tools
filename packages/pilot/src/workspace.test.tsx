@@ -43,6 +43,17 @@ it('separates memory by app and area and only uses approved entries',async()=>{
  expect(eligible(loadMemory('moed'),'exam')).toHaveLength(0)
  await user.click(screen.getByRole('button',{name:'Approve for chat'}))
  expect(eligible(loadMemory('moed'),'exam')).toHaveLength(1)
+ expect(screen.getByText(/Exam coverage rule” is approved/)).toBeTruthy()
+ // Archived items are read-only until they're restored as a draft.
+ await user.click(screen.getByRole('button',{name:/Exam coverage rule/}))
+ await user.click(screen.getByRole('button',{name:'Archive'}))
+ await user.click(screen.getByRole('radio',{name:'Archived'}))
+ await user.click(screen.getByRole('button',{name:/Exam coverage rule/}))
+ expect((screen.getByLabelText('Title') as HTMLInputElement).readOnly).toBe(true)
+ await user.click(screen.getByRole('button',{name:'Restore as draft'}))
+ expect((screen.getByLabelText('Title') as HTMLInputElement).readOnly).toBe(false)
+ await user.click(screen.getByRole('button',{name:'Approve for chat'}))
+ expect(eligible(loadMemory('moed'),'exam')).toHaveLength(1)
  expect(eligible(loadMemory('moed'),'education')).toHaveLength(0)
  expect(loadMemory('moev')).toHaveLength(0)
  await user.click(screen.getByRole('button',{name:'Close settings'}))
@@ -62,11 +73,13 @@ it('derives linked formulas and validated analysis from the same inputs',()=>{
  const rows=fixture('moed')
  const result=validated('moed',rows)
  expect(result.kind==='exam'&&result.rows.map(r=>r.total.rate)).toEqual([70,80])
- expect(sheets('moed',rows)[1].rows[1][1]).toEqual({formula:'SUM(Entries!C2:C5)',result:40})
+ expect(sheets('moed',rows)[1].rows[1][1]).toEqual({formula:'SUM(Entries!C2:C101)',result:40})
  rows[2][3]=11
  const edited=validated('moed',rows)
  expect(edited.kind==='exam'&&edited.rows[1].total.rate).toBe(85)
  expect(()=>validated('moed',[['2026-12-15','online',5,6,2,100]])).toThrow()
+ // A formula typed in an entry cell points at its row and column.
+ expect(()=>validated('moev',[['Youth',{formula:'1+1'},1]])).toThrow(expect.objectContaining({row:1,field:'entered',message:expect.stringMatching(/Entered instead of a formula/)}))
 })
 it('scores a BB lesson offline, highlights the quotes and unlocks export only when every item is backed',async()=>{
  const user=userEvent.setup()
