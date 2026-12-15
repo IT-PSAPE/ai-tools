@@ -7,8 +7,9 @@ import {ChatPage} from './chat/chat-page'
 import {applyThreadAction,loadChats,loadProjects,makeThread,saveChats,saveProjects,type Project,type Thread,type ThreadAction,type Turn} from './chat/conversations'
 import {asGuidance,eligible,feedbackDraft,loadMemory,storageKey,type MemoryRecord} from './memory/model'
 import {loadImagesHistory,saveImagesHistory,type ImageTrial} from './images/history'
-import type {WorkbookSnapshot} from './workbooks/workbook-page'
+import type {EntryDraft,WorkbookSnapshot} from './workbooks/workbook-page'
 import type {LessonReview} from './workspaces/moev'
+import type {Cell} from './entry-table'
 import {isEducation,isGrid,isReview,loadLocal,saveLocal} from './local-data'
 import {fixture,ministryData,validated,type Value} from './workbooks/model'
 import {SettingsDialog,type SettingsSection} from './settings-dialog'
@@ -89,12 +90,14 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
  const usable=(v:unknown):v is Value[][]=>{if(!isGrid<Value[][]>(v))return false;try{validated(workspace,v);return true}catch{return false}}
  const [entries,setEntries]=useState<Value[][]>(()=>loadLocal('workbook',workspace,usable,()=>fixture(workspace)))
  // Table rows the person is still working on (half-filled or not yet valid) survive leaving the page and reloading.
- const [bookDraft,setBookDraft]=useState<Value[][]|null>(()=>loadLocal('workbook-draft',workspace,(v):v is Value[][]|null=>v===null||isGrid<Value[][]>(v),()=>null))
+ const [bookDraft,setBookDraft]=useState<EntryDraft|null>(()=>loadLocal('workbook-draft',workspace,(v):v is EntryDraft|null=>v===null||(typeof v==='object'&&['sheet','table'].includes((v as EntryDraft).view)&&isGrid<Value[][]>((v as EntryDraft).rows)),()=>null))
  useEffect(()=>{saveLocal('workbook-draft',workspace,bookDraft)},[workspace,bookDraft])
  const [bookKey,setBookKey]=useState(0)
  const resetBook=()=>{workbook.current=undefined;setBookDraft(null);setEntries(fixture(workspace));setBookKey(k=>k+1)}
  useEffect(()=>{saveLocal('workbook',workspace,entries)},[workspace,entries])
  useEffect(()=>{if(workspace==='moed')saveLocal('education',workspace,education)},[workspace,education])
+ const [educationDraft,setEducationDraft]=useState<Cell[][]|null>(()=>workspace==='moed'?loadLocal('education-draft',workspace,(v):v is Cell[][]|null=>v===null||isGrid<Cell[][]>(v),()=>null):null)
+ useEffect(()=>{if(workspace==='moed')saveLocal('education-draft',workspace,educationDraft)},[workspace,educationDraft])
  const current=threads.find(t=>t.id===selected)??threads[0]
  const latest=useRef({entries,memory:[] as MemoryRecord[],education:[] as EducationRow[]})
  latest.current={entries,memory,education}
@@ -166,7 +169,7 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
   const body=view==='images'?<Images workspace={workspace} images={images} onAdd={startImage} onDelete={id=>setImages(list=>list.filter(i=>i.id!==id))} historySaved={imageHistorySaved} header={header(images.length?'Images':'',false)()}/>:
    view==='tracking'?<Book key={bookKey} onReset={resetBook} workspace={workspace} entryRows={entries} onApply={setEntries} draft={bookDraft} onDraft={setBookDraft} snapshot={workbook} header={header(toolTitle('tracking'))} onAsk={p=>askInChat(workspace==='moed'?'exam':'lesson',p)}/>:
    view==='feedback'&&workspace==='moev'?<Feedback model={model} guidance={asGuidance(memory.filter(r=>r.scope==='lesson'&&r.state==='active'))} header={header(toolTitle('feedback'))} review={review} onReview={setReview} onAsk={p=>askInChat('lesson',p)}/>:
-   view==='education'&&workspace==='moed'?<Education rows={education} setRows={setEducation} onAsk={p=>askInChat('education',p)} header={header(toolTitle('education'))}/>:null
+   view==='education'&&workspace==='moed'?<Education rows={education} setRows={setEducation} draft={educationDraft} onDraft={setEducationDraft} onAsk={p=>askInChat('education',p)} header={header(toolTitle('education'))}/>:null
   const chrome=view==='images'?header(images.length?'Images':'',false)():header(toolTitle(view))()
   return <ToolBoundary key={view} onReset={backToChat} header={chrome}><Suspense fallback={<>{chrome}<Loading label="Opening…"/></>}>{body}</Suspense></ToolBoundary>
  }

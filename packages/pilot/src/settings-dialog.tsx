@@ -11,6 +11,8 @@ export function SettingsDialog({app,section,profile,model,onSection,onClose,trig
  onClose:()=>void;trigger:RefObject<HTMLElement|null>;children:ReactNode;dirty?:boolean;
 }){
  const [leaving,setLeaving]=useState<null|(()=>void)>(null)
+ // Choosing Memory again goes back to its list, so it starts afresh.
+ const [memoryKey,setMemoryKey]=useState(0)
  const guard=(go:()=>void)=>dirty?setLeaving(()=>go):go()
  return <Dialog.Root open={section!==null} onOpenChange={open=>{if(!open)guard(onClose)}}>
   <Dialog.Portal>
@@ -20,10 +22,10 @@ export function SettingsDialog({app,section,profile,model,onSection,onClose,trig
     <nav aria-label="Settings sections" className="settings-nav">
      <Dialog.Title className="settings-title">Settings</Dialog.Title>
      <button aria-current={section==='account'?'page':undefined} onClick={()=>section!=='account'&&guard(()=>onSection('account'))}><Settings2 size={17} aria-hidden/>General</button>
-     <button aria-current={section==='memory'?'page':undefined} onClick={()=>onSection('memory')}><Brain size={17} aria-hidden/>Memory</button>
+     <button aria-current={section==='memory'?'page':undefined} onClick={()=>section==='memory'?guard(()=>setMemoryKey(k=>k+1)):onSection('memory')}><Brain size={17} aria-hidden/>Memory</button>
     </nav>
     <div className="settings-content">
-       {section==='memory'?children:<section className="settings-general">
+       {section==='memory'?<div key={memoryKey} className="settings-memory">{children}</div>:<section className="settings-general">
       <h2>General</h2>
       <dl className="settings-list">
        <div><dt>Profile</dt><dd>{profile?.name??'Guest (not signed in)'}</dd></div>

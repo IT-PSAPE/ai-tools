@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react'
-import {Bar,BookOpen,Button,Delta,Download,EmptyState,MessageSquare,PencilLine,Stat,Undo2,Upload} from '@psape/ui'
+import {Bar,BookOpen,Button,ConfirmDialog,Delta,Download,EmptyState,MessageSquare,PencilLine,Stat,Undo2,Upload} from '@psape/ui'
 import {EntryTable,blank,type Cell,type EntryColumn,type Problem} from '../entry-table'
 import {demoEducation,educationRows,educationSummary,type EducationRow} from '@psape/domain'
 import {CsvDialog,dateLabel,exportWord,PageAlert,parseCsv,pct} from './workflow-utils'
@@ -15,13 +15,16 @@ const toCells=(rows:EducationRow[]):Cell[][]=>rows.map(r=>fields.map(f=>r[f.key 
 const toCsv=(rows:EducationRow[])=>[head,...rows.map(r=>[r.week,r.cohort,r.expected,r.attended,r.due,r.submitted].join(','))].join('\n')
 
 /** MOED education: attendance and assignment submission for the latest week, compared with the week before. */
-export function Education({rows,setRows,onAsk,header}:{rows:EducationRow[];setRows:(rows:EducationRow[])=>void;onAsk:(prompt:string)=>void;header:(actions:ReactNode)=>ReactNode}) {
+export function Education({rows,setRows,draft:editing,onDraft:setEditing,onAsk,header}:{rows:EducationRow[];setRows:(rows:EducationRow[])=>void;draft:Cell[][]|null;onDraft:(rows:Cell[][]|null)=>void;onAsk:(prompt:string)=>void;header:(actions:ReactNode)=>ReactNode}) {
   const [importing,setImporting]=useState(false)
   const [error,setError]=useState('')
   const [imported,setImported]=useState<{note:string;previous:EducationRow[]}|null>(null)
-  const [editing,setEditing]=useState<Cell[][]|null>(null)
+  const [leaving,setLeaving]=useState(false)
   const [problem,setProblem]=useState<Problem|null>(null)
   const startEdit=()=>{setEditing(rows.length?toCells(rows):[fields.map(()=>'')]);setProblem(null)}
+  // Edits live with the app, so they survive opening another page or reloading. Cancel asks before dropping them.
+  const changed=!!editing&&JSON.stringify(editing.filter(r=>!blank(r)).map(r=>r.map(String)))!==JSON.stringify(toCells(rows).map(r=>r.map(String)))
+  const cancel=()=>{if(changed)setLeaving(true);else{setEditing(null);setProblem(null)}}
   const saveEdit=()=>{
     if(!editing)return
     const filled=editing.map((row,i)=>({row,i})).filter(({row})=>!blank(row))
@@ -55,13 +58,14 @@ export function Education({rows,setRows,onAsk,header}:{rows:EducationRow[];setRo
       <Button variant="secondary" aria-label="Import" disabled={!!editing} onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/><span className="hide-sm">Import</span></Button>
       <Button variant="secondary" aria-label="Export report" disabled={!now} onClick={report}><Download size={15} aria-hidden/><span className="hide-sm">Export report</span></Button>
     </>)}
+    <ConfirmDialog open={leaving} danger title="Discard your changes?" confirm="Discard changes" text="The rows you edited haven’t been saved." onConfirm={()=>{setEditing(null);setProblem(null);setLeaving(false)}} onClose={()=>setLeaving(false)}/>
     {error&&<PageAlert onDismiss={()=>setError('')}>{error}</PageAlert>}
     {imported&&<PageAlert tone="ok" onDismiss={()=>setImported(null)} action={<Button variant="ghost" size="sm" onClick={()=>{setRows(imported.previous);setImported(null)}}><Undo2 size={14} aria-hidden/>Undo</Button>}>{imported.note}</PageAlert>}
     {problem&&<PageAlert tone="warn"><span id="entry-problem">{problem.message}</span></PageAlert>}
     {editing?<div className="work-body narrow">
       <div className="work-intro"><h2>Edit education data</h2><p>One row for each class and week. Changes apply when you save.</p></div>
       <div className="ui-card edit-card"><EntryTable caption="Education rows" columns={fields} rows={editing} onRows={r=>{setEditing(r);setProblem(null)}} problem={problem??undefined}/></div>
-      <div className="edit-actions"><Button variant="secondary" onClick={()=>{setEditing(null);setProblem(null)}}>Cancel</Button><Button onClick={saveEdit}>Save changes</Button></div>
+      <div className="edit-actions"><Button variant="secondary" onClick={cancel}>Cancel</Button><Button onClick={saveEdit}>Save changes</Button></div>
     </div>:<div className="work-body narrow">
       {now?<>
         <div className="work-intro"><h2>Week of {dateLabel(now.week)}</h2><p>{before?<>Compared with the week of {dateLabel(before.week)}</>:'Import a second week to see the change.'}</p></div>

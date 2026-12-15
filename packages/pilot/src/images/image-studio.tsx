@@ -4,6 +4,7 @@ import {Button,Check,Composer,ConfirmDialog,Dialog,Download,Field,IconButton,Men
 import type {Workspace} from '@psape/domain'
 import type {Aspect,ImageTrial} from './history'
 import {PageAlert} from '../workspaces/workflow-utils'
+import {loadLocal,saveLocal} from '../local-data'
 
 const formats={square:{title:'Square',ratio:'1:1',w:900,h:900,Icon:Square},portrait:{title:'Portrait',ratio:'4:5',w:800,h:1000,Icon:RectangleVertical},wide:{title:'Landscape',ratio:'16:9',w:1280,h:720,Icon:RectangleHorizontal}} as const
 const starters=[
@@ -29,6 +30,8 @@ function sampleArtwork(workspace:Workspace,aspect:Aspect,style:number){
 }
 const viewerTitle=(prompt:string)=>{const words=prompt.replace(/^(create|make|design|draw)\s+(an?\s+)?/i,'').split(/\s+/).slice(0,6).join(' ').replace(/[.,;:]$/,'');return words?words[0].toUpperCase()+words.slice(1)+(prompt.split(/\s+/).length>6?'…':''):'Image'}
 type LocalReference={name:string;url:string}
+// The reference image stays while the app is open, so moving between pages keeps it. The look is saved in this browser.
+let keptReference:LocalReference|null=null
 const types=['image/png','image/jpeg','image/webp']
 function styleFor(item:ImageTrial){
  const preset=starters.findIndex(s=>s.prompt===item.prompt)
@@ -45,9 +48,11 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
   if(wasPending.current>pendingCount){setReady('');t=setTimeout(()=>setReady('Image ready'),60)}
   wasPending.current=pendingCount;return()=>clearTimeout(t)},[pendingCount])
  const [prompt,setPrompt]=useState('')
- const [aspect,setAspect]=useState<Aspect>('square')
- const [style,setStyle]=useState('')
- const [reference,setReference]=useState<LocalReference|null>(null)
+ const [aspect,setAspect]=useState<Aspect>(()=>loadLocal('image-aspect',workspace,(v):v is Aspect=>typeof v==='string'&&v in formats,()=>'square'))
+ const [style,setStyle]=useState(()=>loadLocal('image-style',workspace,(v):v is string=>typeof v==='string'&&v.length<=350,()=>''))
+ useEffect(()=>{saveLocal('image-aspect',workspace,aspect)},[workspace,aspect])
+ useEffect(()=>{saveLocal('image-style',workspace,style)},[workspace,style])
+ const [reference,setReference]=useState<LocalReference|null>(()=>keptReference)
  const [referenceNote,setReferenceNote]=useState('')
  const [selected,setSelected]=useState<ImageTrial|null>(null)
  const input=useRef<HTMLTextAreaElement>(null)
@@ -57,7 +62,8 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
  const scroller=useRef<HTMLDivElement>(null)
  const pending=images.some(item=>item.pending)
  const art=(item:ImageTrial)=>sampleArtwork(workspace,item.aspect,styleFor(item))
- useEffect(()=>()=>{if(reference?.url)URL.revokeObjectURL(reference.url)},[reference?.url])
+ const shownUrl=useRef(reference?.url)
+ useEffect(()=>{if(shownUrl.current&&shownUrl.current!==reference?.url)URL.revokeObjectURL(shownUrl.current);shownUrl.current=reference?.url;keptReference=reference},[reference])
  function create(){
   const text=prompt.trim()
   if(!text||pending)return

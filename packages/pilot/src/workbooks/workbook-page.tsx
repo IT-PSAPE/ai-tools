@@ -9,6 +9,8 @@ import {EntryTable,blank,type Problem} from '../entry-table'
 
 export type WorkbookSnapshot=ComponentProps<typeof Workbook>['data']
 type Data=WorkbookSnapshot
+/** Rows still being worked on (half-filled or not yet valid) and the view they were typed in. */
+export type EntryDraft={rows:Value[][];view:'sheet'|'table'}
 const maxRows=100
 /** Read a validation error and point it at the row the person sees: a table row, or a sheet row under the headings. */
 function problemOf(e:unknown,rowNumber:(entry:number)=>number):Problem{
@@ -71,10 +73,10 @@ async function downloadXlsx(app:Workspace,rows:Value[][]){
  const link=document.createElement('a');link.href=url;link.download=app+'-pilot.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 const tableColumns=(app:Workspace)=>columns(app).map((key,i)=>({key,label:headings(app)[i],kind:key==='week'?'date' as const:key==='mode'?'mode' as const:(app==='moed'?i>=2:i>=1)?'number' as const:'text' as const}))
-export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,snapshot,header,onAsk,onReset}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;draft?:Value[][]|null;onDraft?:(rows:Value[][]|null)=>void;snapshot:MutableRefObject<Data|undefined>;header:(actions:ReactNode)=>ReactNode;onAsk:(prompt:string)=>void;onReset:()=>void}){
- const [source,setSource]=useState(()=>snapshot.current?restore(snapshot.current):initial(workspace,entryRows))
- const [view,setView]=useState<'sheet'|'table'>(()=>draft||window.matchMedia('(max-width: 900px)').matches?'table':'sheet')
- const [tableRows,setTableRows]=useState<Value[][]>(draft??entryRows)
+export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,snapshot,header,onAsk,onReset}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;draft?:EntryDraft|null;onDraft?:(draft:EntryDraft|null)=>void;snapshot:MutableRefObject<Data|undefined>;header:(actions:ReactNode)=>ReactNode;onAsk:(prompt:string)=>void;onReset:()=>void}){
+ const [source,setSource]=useState(()=>snapshot.current?restore(snapshot.current):initial(workspace,draft?.view==='sheet'?draft.rows:entryRows))
+ const [view,setView]=useState<'sheet'|'table'>(()=>draft?draft.view:window.matchMedia('(max-width: 900px)').matches?'table':'sheet')
+ const [tableRows,setTableRows]=useState<Value[][]>(draft?.view==='table'?draft.rows:entryRows)
  const [analysis,showAnalysis]=useState(()=>!window.matchMedia('(max-width: 900px)').matches)
  const [resetting,setResetting]=useState(false)
  const [small,setSmall]=useState(()=>window.matchMedia('(max-width: 900px)').matches)
@@ -102,14 +104,18 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    try{
      const rows=readCurrent(),key=JSON.stringify(rows)
      if(key!==latestValid.current){latestValid.current=key;onApply(rows)}
-     setProblem(null)
-   }catch(e){setProblem(problemOf(e,n=>n+1))}
+     setProblem(null);onDraft?.(null)
+   }catch(e){
+     setProblem(problemOf(e,n=>n+1))
+     // Keep what was typed so a reload doesn't drop it. A sheet whose headings changed can't be read as rows.
+     try{onDraft?.({rows:toRows(workspace,next),view:'sheet'})}catch{/* the banner explains how to fix it */}
+   }
  }
  const editTable=(rows:Value[][])=>{
    setTableRows(rows)
    const filled=rows.map((row,i)=>({row,i})).filter(({row})=>!blank(row))
-   try{const entries=filled.map(f=>f.row);validated(workspace,entries);const key=JSON.stringify(entries);if(key!==latestValid.current){latestValid.current=key;onApply(entries)};setProblem(null);onDraft?.(filled.length<rows.length?rows:null)}
-   catch(e){setProblem(problemOf(e,n=>(filled[n-1]?.i??n-1)+1));onDraft?.(rows)}
+   try{const entries=filled.map(f=>f.row);validated(workspace,entries);const key=JSON.stringify(entries);if(key!==latestValid.current){latestValid.current=key;onApply(entries)};setProblem(null);onDraft?.(filled.length<rows.length?{rows,view:'table'}:null)}
+   catch(e){setProblem(problemOf(e,n=>(filled[n-1]?.i??n-1)+1));onDraft?.({rows,view:'table'})}
  }
  const switchView=(next:'sheet'|'table')=>{
    if(next===view)return
@@ -119,12 +125,15 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
      try{rows=toRows(workspace,latest.current)}catch(e){setProblem(problemOf(e,n=>n+1));return}
      editTable(rows)
    }
-   else{const fresh=initial(workspace,tableRows.filter(r=>!blank(r)));snapshot.current=undefined;latest.current=fresh;setSource(fresh)}
+   else{
+     // The sheet now holds the rows, so the table's draft and its row numbers no longer apply.
+     const fresh=initial(workspace,tableRows.filter(r=>!blank(r)));onDraft?.(null);setProblem(null);setSource(fresh);setView(next);update(fresh);return
+   }
    setView(next)
  }
  // Reopening with a saved draft shows its problem straight away.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- useEffect(()=>{if(draft)editTable(draft)},[])
+ useEffect(()=>{if(draft?.view==='table')editTable(draft.rows);else if(draft)update(source)},[])
  const download=async()=>{
    setWorking(true);setExportError('')
    try{await downloadXlsx(workspace,view==='table'?(()=>{const rows=tableRows.filter(r=>!blank(r));validated(workspace,rows);return rows})():readCurrent())}
@@ -160,6 +169,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
  </div>
  return <section className="work workbook" aria-label={label(workspace)}>
    {header(<>
+    <Segmented label="Entry view" value={view} onChange={switchView} options={[{value:'sheet',label:'Sheet'},{value:'table',label:'Table'}]}/>
     <Button variant="ghost" aria-label="Ask about this" onClick={()=>onAsk(report.kind==='exam'?'Compare exam participation and scores for the latest two weeks and suggest next actions.':'Summarise progression for each group and the whole church, and what to look at next.')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
     <Menu.Root>
      <Menu.Trigger className="ui-btn" data-variant="secondary" aria-label="Export" disabled={working}><Download size={15} aria-hidden/><span className="hide-sm">{working?'Exporting…':'Export'}</span><ChevronDown size={14} aria-hidden className="hide-sm"/></Menu.Trigger>
@@ -178,7 +188,6 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    <ConfirmDialog open={resetting} danger title="Reset the workbook?" confirm="Reset workbook" text="Your entries are replaced with the pilot template. Export the workbook first if you need a copy." onConfirm={onReset} onClose={()=>setResetting(false)}/>
    <div className="workbook-canvas">
     <div className="workbook-main">
-     <div className="workbook-bar"><Segmented label="Entry view" value={view} onChange={switchView} options={[{value:'sheet',label:'Sheet'},{value:'table',label:'Table'}]}/></div>
      {view==='table'?<EntryTable columns={tableColumns(workspace)} rows={tableRows} onRows={editTable} problem={problem??undefined} maxRows={maxRows}/>:
      <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo','|','bold','italic']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit onChange={update}/></div>}
     </div>

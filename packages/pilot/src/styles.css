@@ -64,7 +64,7 @@ h1,h2{font-family:var(--font-display)}
 /* ---------- Page header (every page) ---------- */
 .page-header{display:flex;align-items:center;gap:var(--s2);height:var(--header-h);flex:none;padding:0 var(--s4) 0 calc(var(--gutter) - var(--s2))}
 .page-header[data-divider]{border-bottom:1px solid var(--line)}
-.page-title{flex:1;min-width:0;padding-left:var(--s2);font-family:var(--font-display);font-size:var(--t-lg);font-weight:650;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page-title{--title-inset:var(--s2);flex:1;min-width:0;padding-left:var(--title-inset);font-family:var(--font-display);font-size:var(--t-lg);font-weight:650;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .page-actions{display:flex;align-items:center;gap:var(--s2);flex:none}
 .mobile-toggle{display:none}
 .new-chat-toggle[data-sidebar=open]{display:none}
@@ -178,7 +178,7 @@ a.ui-btn{text-decoration:none}
 /* ---------- Work pages: Workbook, BB feedback, Education ---------- */
 .work{flex:1;min-height:0;display:flex;flex-direction:column}
 .work-body{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:var(--s6) var(--gutter) var(--s10)}
-.work-body.narrow{display:grid;align-content:start;gap:var(--s5);padding-inline:max(var(--s6),calc((100% - 880px) / 2))}
+.work-body.narrow{display:grid;grid-template-columns:minmax(0,880px);align-content:start;gap:var(--s5)}
 .work-intro{display:grid;gap:2px}
 .work-intro h2{font-size:var(--t-xl);font-weight:650;letter-spacing:-.02em;line-height:1.2}
 .work-intro p{font-size:var(--t-sm);color:var(--ink-2)}
@@ -191,7 +191,6 @@ a.ui-btn{text-decoration:none}
 .card-head{display:flex;align-items:center;justify-content:flex-start;gap:var(--s3);padding:var(--s4) var(--s5) 0}
 .card-head h2{font-family:var(--font);font-size:var(--t-md);font-weight:650}
 .card-foot{padding:0 var(--s5) var(--s4)}
-.ui-card>.ui-empty{border:0}
 
 /* Education */
 .stat-row{display:grid;grid-template-columns:repeat(3,1fr)}
@@ -208,14 +207,14 @@ a.ui-btn{text-decoration:none}
 .meter-cell>span{text-align:right}
 
 /* BB feedback: the lesson response is the page, the checklist sits beside it as one list. */
-.review{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,380px);gap:var(--s8);align-items:start;padding-inline:max(var(--s6),calc((100% - 1160px) / 2))}
+.review{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,380px);gap:var(--s8);align-items:start;padding-inline:var(--gutter);max-width:calc(1160px + var(--gutter) * 2)}
 .review-doc{position:sticky;top:var(--s6);display:flex;flex-direction:column;max-height:calc(100dvh - var(--header-h) - 48px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);overflow:hidden}
 .doc-toolbar{display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:0 var(--s4) 0 var(--s8);border-bottom:1px solid var(--line)}
 .doc-toolbar h2{flex:1;font-family:var(--font);font-size:var(--t-md);font-weight:650}
-.review-doc>.lesson-text,.review-doc>.lesson-input{flex:1;min-height:0;overflow-y:auto;padding:var(--s6) var(--s8) var(--s8)}
-.lesson-input{min-height:360px;border:0;border-radius:0;font-size:var(--t-md);line-height:1.75;resize:none;background:transparent}
-.lesson-input:focus{box-shadow:none}
-.lesson-text{font-size:var(--t-md);line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;max-width:68ch}
+.review-doc>.lesson-text,.review-doc>textarea.lesson-input{flex:1;min-height:0;width:100%;max-width:none;overflow-y:auto;padding:var(--s6) max(var(--s8),calc(100% - 68ch - var(--s8))) var(--s8) var(--s8)}
+textarea.lesson-input{min-height:360px;height:auto;border:0;border-radius:0;font-size:var(--t-md);line-height:1.8;resize:none;background:transparent}
+textarea.lesson-input:focus{box-shadow:none}
+.lesson-text{font-size:var(--t-md);line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;max-width:68ch}
 .lesson-text mark{border-radius:3px;padding:2px 0;color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .lesson-text mark[data-c="0"]{background:color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 0 -2px 0 var(--accent)}
 .lesson-text mark[data-c="1"]{background:color-mix(in srgb,var(--highlight) 26%,transparent);box-shadow:inset 0 -2px 0 var(--highlight)}
@@ -235,6 +234,11 @@ a.ui-btn{text-decoration:none}
 .criterion[data-c="0"] .criterion-num{background:var(--accent-soft);color:var(--accent-text)}
 .criterion[data-c="1"] .criterion-num{background:var(--highlight-soft);color:var(--highlight-text)}
 .criterion[data-c="2"] .criterion-num{background:var(--tertiary-soft);color:var(--tertiary)}
+/* A scored item fills its number, so progress down the checklist shows at a glance. */
+.criterion[data-done] .criterion-num{box-shadow:none;color:var(--surface)}
+.criterion[data-done][data-c="0"] .criterion-num{background:var(--accent-text)}
+.criterion[data-done][data-c="1"] .criterion-num{background:var(--highlight-text)}
+.criterion[data-done][data-c="2"] .criterion-num{background:var(--tertiary)}
 .criterion-text{display:grid;gap:2px;min-width:0}
 .criterion-text h3{font-size:var(--t-base);font-weight:650}
 .criterion-weight{margin-left:var(--s1);font-size:var(--t-xs);font-weight:600;color:var(--ink-3);font-variant-numeric:tabular-nums}
@@ -249,7 +253,6 @@ a.ui-btn{text-decoration:none}
 /* Workbook */
 .workbook-canvas{flex:1;min-height:0;display:flex}
 .workbook-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
-.workbook-bar{display:flex;align-items:center;gap:var(--s3);flex:none;padding:var(--s2) var(--gutter);border-bottom:1px solid var(--line)}
 .entry-table{flex:1;min-height:0;overflow:auto;display:grid;align-content:start;justify-items:start;gap:var(--s3);padding:var(--s4) var(--gutter) var(--s8)}
 .entry-table .table-scroll{width:100%;border:1px solid var(--line);border-radius:var(--r-md)}
 .ui-table{width:100%;border-collapse:collapse;font-size:var(--t-sm)}
@@ -258,10 +261,10 @@ a.ui-btn{text-decoration:none}
 .ui-table tr:last-child td{border-bottom:0}
 .cell-input{height:var(--field-h);min-width:88px;border-color:transparent;background:transparent;font-variant-numeric:tabular-nums}
 .cell-input:hover{border-color:var(--line-strong)}
-.cell-input[aria-invalid=true]{border-color:var(--warn-text);background:var(--warn-soft)}
+.cell-input[aria-invalid=true]{border-color:var(--warn-text);background-color:var(--warn-soft)}
 input.cell-input[type=date]{min-width:150px}
 select.cell-input{min-width:130px}
-.entry-table tr[data-blank] .cell-input{background:var(--sunken)}
+.entry-table tr[data-blank] .cell-input{background-color:var(--sunken)}
 .entry-foot{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s3)}
 .entry-hint{font-size:var(--t-xs);color:var(--ink-3)}
 .edit-card .entry-table{padding:var(--s4)}
@@ -271,9 +274,9 @@ select.cell-input{min-width:130px}
 .workbook-stage{position:relative;flex:1;min-width:0;min-height:0}
 .workbook-stage .fortune-sheet-container{height:100%;font-family:var(--font);isolation:isolate}
 .insight-panel{width:340px;flex:none;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--surface);min-height:0}
-.insight-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);height:53px;border-bottom:1px solid var(--line);flex:none;padding:0 var(--s3) 0 var(--s5)}
+.insight-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:var(--header-h);border-bottom:1px solid var(--line);flex:none;padding:var(--s2) var(--s3) var(--s2) var(--s5)}
 .insight-head h2,.sheet-title{font-family:var(--font);font-size:var(--t-md);font-weight:650}
-.insight-body{flex:1;min-height:0;overflow-y:auto;display:grid;align-content:start;gap:var(--s5);padding:var(--s2) var(--s5) var(--s5)}
+.insight-body{flex:1;min-height:0;overflow-y:auto;display:grid;align-content:start;gap:var(--s5);padding:var(--s5)}
 .insight-stats{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:var(--r-md)}
 .insight-stats.one{grid-template-columns:1fr}
 .insight-stats>.ui-stat{padding:var(--s3) var(--s4)}
@@ -282,7 +285,7 @@ select.cell-input{min-width:130px}
 .insight-note{font-size:var(--t-xs);color:var(--ink-3)}
 .insight-week{display:grid;gap:var(--s2)}
 .insight-week h3{font-size:var(--t-sm);font-weight:650}
-.meter-row{display:grid;grid-template-columns:76px 1fr 48px;align-items:center;gap:var(--s3);font-size:var(--t-sm)}
+.meter-row{display:grid;grid-template-columns:minmax(76px,max-content) 1fr minmax(48px,max-content);align-items:center;gap:var(--s3);font-size:var(--t-sm)}
 .meter-row>span{color:var(--ink-2)}
 .meter-row>strong{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .insight-actions{display:flex;flex-wrap:wrap;gap:var(--s2);padding:var(--s3) var(--s5);border-top:1px solid var(--line)}
@@ -341,9 +344,10 @@ select.cell-input{min-width:130px}
 [data-app=moev]{--figure:var(--accent-text)}
 [data-app=moed]{--figure:var(--ink)}
 /* MOED: gold marks the current place and rules the page header. */
-[data-app=moed] .nav-item[aria-current=page]{box-shadow:var(--shadow-sm),inset 3px 0 0 var(--highlight)}
+[data-app=moed] .nav-item[aria-current=page]{position:relative}
+[data-app=moed] .nav-item[aria-current=page]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 2px 2px 0;background:var(--highlight)}
 [data-app=moed] .page-header[data-divider] .page-title{align-self:stretch;line-height:calc(var(--header-h) - 1px);position:relative}
-[data-app=moed] .page-header[data-divider] .page-title:not(:empty)::after{content:'';position:absolute;left:var(--s2);bottom:0;width:32px;height:2px;border-radius:2px;background:var(--highlight)}
+[data-app=moed] .page-header[data-divider] .page-title:not(:empty)::after{content:'';position:absolute;left:var(--title-inset);bottom:0;width:32px;height:2px;border-radius:2px;background:var(--highlight)}
 [data-app=moed] .ui-empty-icon{background:var(--highlight-soft);color:var(--highlight-text)}
 [data-app=moed] .user-bubble{background:var(--accent-soft)}
 /* MoEV: fruit colours share the work. Mango and berry mark meters and empty states beside leaf green. */
@@ -354,7 +358,7 @@ select.cell-input{min-width:130px}
 @media (max-width:1100px){
  .review{grid-template-columns:1fr;gap:var(--s6)}
  .review-doc{position:static;max-height:none}
- .lesson-input{min-height:220px}
+ textarea.lesson-input{min-height:220px}
 }
 @media (max-width:767px){
  .desktop-sidebar,.desktop-toggle{display:none}
@@ -362,15 +366,17 @@ select.cell-input{min-width:130px}
  .new-chat-toggle[data-sidebar]{display:inline-grid;order:3}
  .page-header[data-divider] .new-chat-toggle[data-sidebar]{display:none}
  .page-header{padding:0 var(--s2)}
- .page-title{padding-left:var(--s1)}
+ .page-title{--title-inset:var(--s1)}
  .hide-sm{display:none}
- .page-header .ui-btn:has(>.hide-sm){width:var(--control-h);padding:0;justify-content:center;border-radius:50%}
+ .page-header .ui-btn:has(>.hide-sm){width:var(--control-h);padding:0;justify-content:center;border-radius:50%;background:transparent;border-color:transparent;color:var(--ink-2)}
+ .page-header .ui-btn:has(>.hide-sm):hover:not(:disabled){background:var(--hover);color:var(--ink)}
+ .page-header .ui-btn[aria-pressed=true]:has(>.hide-sm){background:var(--accent-soft);color:var(--accent-text)}
  .canvas-hero{justify-content:safe flex-end;padding:var(--s4) var(--s4) var(--s4);background-position:center 30%}
  .canvas-hero>h1{order:-2}
  .canvas-hero>.suggestions,.canvas-hero>.starters{order:-1}
  .suggestions{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--s4) * -1);padding-inline:var(--s4);width:calc(100% + var(--s8))}
  .doc-toolbar{padding-left:var(--s4)}
- .review-doc>.lesson-text,.review-doc>.lesson-input{padding:var(--s4)}
+ .review-doc>.lesson-text,.review-doc>textarea.lesson-input{padding:var(--s4)}
  .criterion>.ui-segmented,.criterion>.criterion-quote,.criterion>.criterion-reason{margin-left:0}
  .criterion .ui-segmented{max-width:100%}
  .canvas-hero h1,.canvas-hero h2{font-size:var(--t-xl)}
@@ -393,7 +399,8 @@ select.cell-input{min-width:130px}
  .meter-cell{grid-template-columns:auto auto;justify-content:end;gap:6px}
  .meter-cell>.ui-bar{display:none}
  .settings{inset:auto 0 0;left:0;top:auto;translate:none;width:100%;height:92dvh;grid-template-columns:1fr;grid-template-rows:auto 1fr;border-radius:var(--r-xl) var(--r-xl) 0 0}
- .settings[data-starting-style],.settings[data-ending-style]{translate:0 100%;scale:1}
+ .settings{transition:translate .22s var(--ease),opacity .18s var(--ease)}
+ .settings[data-starting-style],.settings[data-ending-style]{translate:0 100%;scale:1;opacity:1}
  .settings-nav{flex-direction:row;align-items:center;padding:var(--s3);border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}
  .settings-title{padding:0 var(--s2) 0 6px;font-size:var(--t-base)}
  .settings-content{padding:var(--s5) var(--s4) var(--s8)}
@@ -427,3 +434,9 @@ select.cell-input{min-width:130px}
 .workbook-stage .fortune-sheettab-container{background:var(--sunken)!important;border-top:1px solid var(--line)!important}
 .workbook-stage .fortune-sheettab-container .luckysheet-sheets-item{background:transparent!important;border:0!important;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--ink-2)}
 .workbook-stage .fortune-sheettab-container .luckysheet-sheets-item-active{background:var(--surface)!important;color:var(--ink)!important;box-shadow:inset 0 2px 0 var(--accent)}
+
+/* Dialog form spacing */
+.dialog-form{display:grid;gap:var(--s4);margin-top:var(--s4)}
+.dialog-form .ui-dialog-actions{margin-top:var(--s2)}
+.push-start{margin-right:auto}
+.thread-link[aria-current=page]{font-weight:500}
