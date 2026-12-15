@@ -20,7 +20,8 @@ export function BrandMark({workspace,size=30}:{workspace:Workspace;size?:number}
  return <span className="brand-mark" style={{width:size,height:size}} aria-hidden><Icon size={Math.round(size*.56)} strokeWidth={2.1}/><i/></span>
 }
 export type ShellProfile={name:string;avatarUrl?:string}
-type NavigationProps={workspace:Workspace;view:View;threads:Thread[];activeId:string;newChat:()=>void;changeView:(view:View)=>void;selectChat:(id:string)=>void;warm:(view:View)=>void;profile?:ShellProfile;settingsOpen:boolean;openSettings:()=>void;historySaved:boolean;projects:Project[];onThread:(id:string,action:ThreadAction)=>void;addProject:(name:string)=>string}
+type NavigationProps={workspace:Workspace;view:View;threads:Thread[];activeId:string;newChat:()=>void;changeView:(view:View)=>void;selectChat:(id:string)=>void;warm:(view:View)=>void;profile?:ShellProfile;settingsOpen:boolean;openSettings:()=>void;historySaved:boolean;projects:Project[];onThread:(id:string,action:ThreadAction)=>void;addProject:(name:string)=>string;onProject:(id:string,action:ProjectAction)=>void}
+export type ProjectAction={type:'rename';name:string}|{type:'delete'}
 
 /** Shared header for every page: navigation controls, the page title, then page actions. */
 export function PageHeader({controls,title,actions,divider}:{controls:ReactNode;title:ReactNode;actions?:ReactNode;divider?:boolean}){
@@ -71,7 +72,7 @@ export function AppShell({nav,children,open,changeOpen,mobileOpen,changeMobile}:
  </div>
 }
 
-type Pending={kind:'rename'|'delete'|'project';thread?:Thread}
+type Pending={kind:'rename'|'delete'|'project'|'project-rename'|'project-delete';thread?:Thread;project?:Project}
 function ChatRow({thread,p,ask}:{thread:Thread;p:NavigationProps;ask:(value:Pending)=>void}){
  const title=titleOf(thread)
  const act=(action:ThreadAction)=>p.onThread(thread.id,action)
@@ -86,7 +87,7 @@ function ChatRow({thread,p,ask}:{thread:Thread;p:NavigationProps;ask:(value:Pend
     {!thread.archived&&<MenuItem onClick={()=>act({type:thread.pinned?'unpin':'pin'})}>{thread.pinned?<PinOff size={16} aria-hidden/>:<Pin size={16} aria-hidden/>}{thread.pinned?'Unpin':'Pin'}</MenuItem>}
     {!thread.archived&&<Menu.SubmenuRoot>
      <Menu.SubmenuTrigger className="ui-menu-item"><Folder size={16} aria-hidden/>Move to project</Menu.SubmenuTrigger>
-     <Menu.Portal><Menu.Positioner sideOffset={4} alignOffset={-6}><Menu.Popup className="ui-menu">
+     <Menu.Portal><Menu.Positioner sideOffset={4} alignOffset={-6} className="ui-positioner"><Menu.Popup className="ui-menu">
       {p.projects.map(pr=><MenuItem key={pr.id} disabled={thread.projectId===pr.id} onClick={()=>act({type:'move',projectId:pr.id})}><Folder size={16} aria-hidden/>{pr.name}</MenuItem>)}
       {thread.projectId&&<MenuItem onClick={()=>act({type:'move'})}><X size={16} aria-hidden/>Remove from project</MenuItem>}
       {(p.projects.length>0||thread.projectId)&&<div className="ui-menu-sep"/>}
@@ -113,9 +114,16 @@ function ChatList(p:NavigationProps){
    <div className="nav-heading"><h2>Projects</h2><IconButton size="sm" label="New project" onClick={()=>setPending({kind:'project'})}><FolderPlus size={15} aria-hidden/></IconButton></div>
    {g.projects.map(({project,threads})=><details key={project.id} className="nav-project" open>
     <summary><Folder size={16} aria-hidden/><span>{project.name}</span><small>{threads.length}</small></summary>
+    <Menu.Root>
+     <Menu.Trigger className="ui-icon-btn thread-more project-more" data-size="sm" aria-label={'More options for project '+project.name}><Ellipsis size={16} aria-hidden/></Menu.Trigger>
+     <MenuPopup>
+      <MenuItem onClick={()=>setPending({kind:'project-rename',project})}><PencilLine size={16} aria-hidden/>Rename project</MenuItem>
+      <div className="ui-menu-sep"/>
+      <MenuItem danger onClick={()=>setPending({kind:'project-delete',project})}><Trash2 size={16} aria-hidden/>Delete project</MenuItem>
+     </MenuPopup>
+    </Menu.Root>
     {threads.length?rows(threads):<p className="nav-empty">Move a chat here from its menu.</p>}
    </details>)}
-   {!g.projects.length&&<p className="nav-empty">Group related chats in a project.</p>}
   </nav>
   <nav aria-label="Your chats" className="nav-section">
    <h2>Chats</h2>
@@ -128,6 +136,10 @@ function ChatList(p:NavigationProps){
    onSubmit={v=>target&&p.onThread(target.id,{type:'rename',title:v})} onClose={close}/>
   <PromptDialog open={pending?.kind==='project'} title="New project" label="Project name" confirm="Create project"
    onSubmit={v=>{const id=p.addProject(v);if(target)p.onThread(target.id,{type:'move',projectId:id})}} onClose={close}/>
+  <PromptDialog open={pending?.kind==='project-rename'} title="Rename project" label="Project name" confirm="Rename" initial={pending?.project?.name??''}
+   onSubmit={v=>pending?.project&&p.onProject(pending.project.id,{type:'rename',name:v})} onClose={close}/>
+  <ConfirmDialog open={pending?.kind==='project-delete'} danger title="Delete project?" confirm="Delete project"
+   text={pending?.project?'“'+pending.project.name+'” will be removed. Its chats move back to Chats.':''} onConfirm={()=>pending?.project&&p.onProject(pending.project.id,{type:'delete'})} onClose={close}/>
   <ConfirmDialog open={pending?.kind==='delete'} danger title="Delete chat?" confirm="Delete"
    text={target?'“'+titleOf(target)+'” will be removed from this browser. This can’t be undone.':''} onConfirm={()=>target&&p.onThread(target.id,{type:'delete'})} onClose={close}/>
  </div>

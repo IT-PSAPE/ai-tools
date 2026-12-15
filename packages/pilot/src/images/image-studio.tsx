@@ -77,7 +77,7 @@ export function ImageStudio({workspace,images,onAdd,header,historySaved}:{worksp
   </Menu.Root>
   <Popover.Root>
    <Popover.Trigger className="ui-chip" data-active={styled||undefined} aria-label={styled?'Style and reference (set)':'Style and reference'}><Wand2 size={14} aria-hidden/>Style</Popover.Trigger>
-   <Popover.Portal><Popover.Positioner side="top" align="start" sideOffset={8}><Popover.Popup className="ui-popover style-popover">
+   <Popover.Portal><Popover.Positioner side="top" align="start" sideOffset={8} className="ui-positioner"><Popover.Popup className="ui-popover style-popover">
     <Popover.Title className="popover-title">Style and reference</Popover.Title>
     <Field label="Style direction"><TextArea maxLength={350} rows={3} placeholder="Soft grain, warm light, paper cut-outs…" value={style} onChange={e=>setStyle(e.target.value)}/></Field>
     <div className="ui-field"><span className="ui-field-label">Reference image</span>
@@ -134,7 +134,7 @@ export function ImageStudio({workspace,images,onAdd,header,historySaved}:{worksp
        </dl>
        <div className="viewer-actions">
         <Button variant="secondary" onClick={()=>reuse(selected)}>Use prompt</Button>
-        <a className="ui-btn" data-variant="primary" download={'image-'+selected.aspect+'.svg'} href={art(selected)}><Download size={16} aria-hidden/>Download</a>
+        <a className="ui-btn" data-variant="primary" download={'image-'+selected.aspect+'-'+selected.id.slice(-6)+'.svg'} href={art(selected)}><Download size={16} aria-hidden/>Download</a>
        </div>
       </aside>
      </>}

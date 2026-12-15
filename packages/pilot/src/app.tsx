@@ -2,12 +2,14 @@ import {Component,lazy,Suspense,useEffect,useMemo,useRef,useState,type ReactNode
 import {demoEducation,educationRows,type EducationRow,type Workspace} from '@psape/domain'
 import {createAssistant,createLocalProvider,createProxyProvider,proxyStatus,type Area,type ModelProvider} from '@psape/ai'
 import {Button,EmptyState} from '@psape/ui'
-import {AppShell,PageHeader,toolLabels,type ShellProfile,type View} from './navigation'
+import {AppShell,PageHeader,toolLabels,type ProjectAction,type ShellProfile,type View} from './navigation'
 import {ChatPage} from './chat/chat-page'
 import {applyThreadAction,loadChats,loadProjects,makeThread,saveChats,saveProjects,type Project,type Thread,type ThreadAction,type Turn} from './chat/conversations'
 import {asGuidance,eligible,feedbackDraft,loadMemory,storageKey,type MemoryRecord} from './memory/model'
 import {loadImagesHistory,saveImagesHistory,type ImageTrial} from './images/history'
 import type {WorkbookSnapshot} from './workbooks/workbook-page'
+import type {LessonReview} from './workspaces/moev'
+import {isEducation,isGrid,loadLocal,saveLocal} from './local-data'
 import {fixture,ministryData,type Value} from './workbooks/model'
 import {SettingsDialog,type SettingsSection} from './settings-dialog'
 import './styles.css'
@@ -24,13 +26,13 @@ const Memory=lazy(()=>loadMemoryPage().then(m=>({default:m.MemoryPage})))
 const Feedback=lazy(()=>loadEV().then(m=>({default:m.LessonFeedback})))
 const Education=lazy(()=>loadED().then(m=>({default:m.Education})))
 
-class ToolBoundary extends Component<{children:ReactNode;onReset?:()=>void},{failed:boolean}>{
+class ToolBoundary extends Component<{children:ReactNode;onReset?:()=>void;header?:ReactNode},{failed:boolean}>{
  state={failed:false}
  static getDerivedStateFromError(){return {failed:true}}
  render(){
   if(!this.state.failed)return this.props.children
-  return <div className="work-body narrow"><EmptyState title="This page couldn’t open"
-   action={this.props.onReset&&<Button variant="secondary" onClick={this.props.onReset}>Back to chat</Button>}>Your chats are safe. Go back to chat, or reload the page if it keeps happening.</EmptyState></div>
+  return <>{this.props.header}<div className="work-body narrow"><EmptyState title="This page couldn’t open"
+   action={this.props.onReset&&<Button variant="secondary" onClick={this.props.onReset}>Back to chat</Button>}>Your chats are safe. Go back to chat, or reload the page if it keeps happening.</EmptyState></div></>
  }
 }
 const Loading=({label}:{label:string})=><div className="page-loading" role="status"><span className="dots" aria-hidden><i/><i/><i/></span>{label}</div>
@@ -63,11 +65,12 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
  useEffect(()=>{document.documentElement.dataset.app=workspace},[workspace])
  const [selected,setSelected]=useState('')
  const [starter,setStarter]=useState<{id:string;prompt:string}|null>(null)
+ const [review,setReview]=useState<LessonReview|null>(null)
  const [memory,setMemory]=useState<MemoryRecord[]>(()=>loadMemory(workspace))
  const [saved,setSaved]=useState(true)
  const [images,setImages]=useState<ImageTrial[]>(()=>loadImagesHistory(workspace))
  const [imageHistorySaved,setImageHistorySaved]=useState(true)
- const [education,setEducation]=useState<EducationRow[]>(startingEducation)
+ const [education,setEducation]=useState<EducationRow[]>(()=>loadLocal('education',workspace,isEducation<EducationRow[]>,startingEducation))
  const imageTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
  useEffect(()=>()=>clearTimeout(imageTimer.current),[])
  useEffect(()=>setImageHistorySaved(saveImagesHistory(workspace,images)),[workspace,images])
@@ -80,7 +83,9 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
    },900)
  }
  const workbook=useRef<WorkbookSnapshot|undefined>(undefined)
- const [entries,setEntries]=useState<Value[][]>(()=>fixture(workspace))
+ const [entries,setEntries]=useState<Value[][]>(()=>loadLocal('workbook',workspace,isGrid<Value[][]>,()=>fixture(workspace)))
+ useEffect(()=>{saveLocal('workbook',workspace,entries)},[workspace,entries])
+ useEffect(()=>{if(workspace==='moed')saveLocal('education',workspace,education)},[workspace,education])
  const current=threads.find(t=>t.id===selected)??threads[0]
  const latest=useRef({entries,memory:[] as MemoryRecord[],education:[] as EducationRow[]})
  latest.current={entries,memory,education}
@@ -113,8 +118,20 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
  }
  const approved=eligible(memory,current.area)
  const threadAction=(id:string,action:ThreadAction)=>{
+  if(action.type==='delete'&&id===current.id){
+   // Deleting the open chat starts a fresh one rather than opening an older chat.
+   const fresh=makeThread(workspace,current.area)
+   setThreads(ts=>[fresh,...applyThreadAction(ts,id,action).filter(t=>t.turns.length)])
+   selectChat(fresh.id);return
+  }
   setThreads(ts=>{const next=applyThreadAction(ts,id,action);return next.length?next:[makeThread(workspace)]})
-  if(action.type==='delete'&&id===current.id){setSelected('');setView('chat')}
+ }
+ const projectAction=(id:string,action:ProjectAction)=>{
+  setProjects(ps=>{
+   const next=action.type==='delete'?ps.filter(p=>p.id!==id):ps.map(p=>p.id===id?{...p,name:action.name.trim().slice(0,60)||p.name}:p)
+   saveProjects(workspace,next);return next
+  })
+  if(action.type==='delete')setThreads(ts=>ts.map(t=>t.projectId===id?{...t,projectId:undefined}:t))
  }
  const addProject=(name:string)=>{
   const project={id:crypto.randomUUID(),name:name.trim().slice(0,60)}
@@ -139,11 +156,12 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
    onMemory={()=>openSettings('memory')} onImages={()=>changeView('images')} onTurn={u=>{setStarter(null);update(current.id,t=>({...t,turns:[...t.turns,u]}))}} onFinish={(id,value)=>finish(current.id,id,value)}/>
   const body=view==='images'?<Images workspace={workspace} images={images} onAdd={startImage} historySaved={imageHistorySaved} header={header('Images',false)()}/>:
    view==='tracking'?<Book workspace={workspace} entryRows={entries} onApply={setEntries} snapshot={workbook} header={header(toolTitle('tracking'))} onAsk={p=>askInChat(workspace==='moed'?'exam':'lesson',p)}/>:
-   view==='feedback'&&workspace==='moev'?<Feedback model={model} guidance={asGuidance(memory.filter(r=>r.scope==='lesson'&&r.state==='active'))} header={header(toolTitle('feedback'))}/>:
+   view==='feedback'&&workspace==='moev'?<Feedback model={model} guidance={asGuidance(memory.filter(r=>r.scope==='lesson'&&r.state==='active'))} header={header(toolTitle('feedback'))} review={review} onReview={setReview} onAsk={p=>askInChat('lesson',p)}/>:
    view==='education'&&workspace==='moed'?<Education rows={education} setRows={setEducation} onAsk={p=>askInChat('education',p)} header={header(toolTitle('education'))}/>:null
-  return <ToolBoundary key={view} onReset={backToChat}><Suspense fallback={<>{header(toolTitle(view)||'Images')()}<Loading label="Opening…"/></>}>{body}</Suspense></ToolBoundary>
+  const chrome=view==='images'?header('Images',false)():header(toolTitle(view))()
+  return <ToolBoundary key={view} onReset={backToChat} header={chrome}><Suspense fallback={<>{chrome}<Loading label="Opening…"/></>}>{body}</Suspense></ToolBoundary>
  }
- return <><AppShell nav={{workspace,view,threads:threads.filter(t=>t.turns.length),activeId:current.id,newChat:addChat,changeView,selectChat,warm,profile,historySaved,settingsOpen:settings!==null,openSettings:()=>openSettings('account'),projects,onThread:threadAction,addProject}}
+ return <><AppShell nav={{workspace,view,threads:threads.filter(t=>t.turns.length),activeId:current.id,newChat:addChat,changeView,selectChat,warm,profile,historySaved,settingsOpen:settings!==null,openSettings:()=>openSettings('account'),projects,onThread:threadAction,addProject,onProject:projectAction}}
   open={desktopOpen} changeOpen={()=>setDesktopOpen(v=>!v)} mobileOpen={mobileOpen} changeMobile={setMobileOpen}>
   {page}
  </AppShell>

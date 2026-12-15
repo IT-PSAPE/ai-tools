@@ -1,10 +1,13 @@
-import {useMemo,useState,type ReactNode} from 'react'
-import {Alert,Bar,Button,Check,CircleAlert,Download,Input,PencilLine,RotateCcw,Segmented,Sparkles,TextArea} from '@psape/ui'
+import {useMemo,useState,type Dispatch,type ReactNode,type SetStateAction} from 'react'
+import {Alert,Bar,Button,Check,CircleAlert,Download,Input,MessageSquare,PencilLine,RotateCcw,Segmented,Sparkles,TextArea} from '@psape/ui'
 import {pilotRubric,rubricScore,type RubricLevel} from '@psape/domain'
 import {scoreLesson,suggestLessonOffline,type GuidanceItem,type ModelProvider} from '@psape/ai'
 import {exportWord} from './workflow-utils'
 
 type Row={id:string;level?:RubricLevel;evidence:string;reason?:string}
+/** Held by the app so a review survives moving between pages. */
+export type LessonReview={lesson:string;editing:boolean;rows:Row[]}
+const emptyReview=():LessonReview=>({lesson:'',editing:true,rows:pilotRubric.map(c=>({id:c.id,evidence:''}))})
 const levels:{value:'0'|'1'|'2';label:string}[]=[{value:'0',label:'Not shown'},{value:'1',label:'Partly'},{value:'2',label:'Clearly'}]
 const levelName=['Not shown','Partly shown','Clearly shown']
 const sample='The objective today is to explain the parable of the sower and what it means for our own lives. Thandi explained in her own words that the seed on the path is the word that never takes root, and she gave an example from her week. We discussed the questions in pairs and everyone shared one thing they found difficult. Next week we will meet on Tuesday, and each person will practise sharing the story with one friend before then.'
@@ -21,10 +24,14 @@ function Highlighted({text,rows}:{text:string;rows:Row[]}){
  return <p className="lesson-text">{out}</p>
 }
 
-export function LessonFeedback({model,guidance=[],header}:{model?:ModelProvider;guidance?:GuidanceItem[];header:(actions:ReactNode)=>ReactNode}) {
- const [lesson,setLesson]=useState('')
- const [editing,setEditing]=useState(true)
- const [rows,setRows]=useState<Row[]>(()=>pilotRubric.map(c=>({id:c.id,evidence:''})))
+export function LessonFeedback({model,guidance=[],header,review:held,onReview,onAsk}:{model?:ModelProvider;guidance?:GuidanceItem[];header:(actions:ReactNode)=>ReactNode;
+ review:LessonReview|null;onReview:Dispatch<SetStateAction<LessonReview|null>>;onAsk:(prompt:string)=>void}) {
+ const review=held??emptyReview()
+ const {lesson,editing,rows}=review
+ const change=(fn:(r:LessonReview)=>LessonReview)=>onReview(r=>fn(r??emptyReview()))
+ const setLesson=(value:string)=>change(r=>({...r,lesson:value}))
+ const setEditing=(value:boolean)=>change(r=>({...r,editing:value}))
+ const setRows=(next:Row[]|((rows:Row[])=>Row[]))=>change(r=>({...r,rows:typeof next==='function'?next(r.rows):next}))
  const [scoring,setScoring]=useState(false)
  const [notice,setNotice]=useState('')
  const [error,setError]=useState('')
@@ -33,13 +40,12 @@ export function LessonFeedback({model,guidance=[],header}:{model?:ModelProvider;
  const score=ready?rubricScore(pilotRubric,Object.fromEntries(rows.map(r=>[r.id,r.level]))):null
  const done=rows.filter(r=>r.level!==undefined).length
  const words=useMemo(()=>lesson.trim()?lesson.trim().split(/\s+/).length:0,[lesson])
- const reset=()=>{setLesson('');setEditing(true);setRows(pilotRubric.map(c=>({id:c.id,evidence:''})));setNotice('');setError('')}
+ const reset=()=>{onReview(null);setNotice('');setError('')}
  const suggest=async()=>{
   setScoring(true);setError('');setNotice('')
   try{
    const result=model?.live?await scoreLesson({provider:model,lesson,rubric:pilotRubric,guidance}):suggestLessonOffline(lesson,pilotRubric)
-   setRows(pilotRubric.map(c=>{const r=result.criteria.find(x=>x.id===c.id);return {id:c.id,level:r?.evidenceFound?r.level:r?.level===0?0:undefined,evidence:r?.evidence??'',reason:r?.reason}}))
-   setEditing(false)
+   change(prev=>({...prev,editing:false,rows:pilotRubric.map(c=>{const r=result.criteria.find(x=>x.id===c.id);return {id:c.id,level:r?.evidenceFound?r.level:r?.level===0?0:undefined,evidence:r?.evidence??'',reason:r?.reason}})}))
    setNotice('Suggestions are filled in. Check each level and quote before you export.')
   }catch{setError('Scores couldn’t be suggested just now. You can still score each item yourself.')}
   finally{setScoring(false)}
@@ -52,8 +58,9 @@ export function LessonFeedback({model,guidance=[],header}:{model?:ModelProvider;
  }
  return <section className="work" aria-label="BB feedback">
   {header(<>
-   {lesson&&<Button variant="ghost" onClick={reset}><RotateCcw size={15} aria-hidden/>New review</Button>}
-   <Button variant="secondary" disabled={score===null} title={score===null?'Score every item to export':undefined} onClick={exportReview}><Download size={15} aria-hidden/>Export</Button>
+   {lesson&&<Button variant="ghost" aria-label="New review" onClick={reset}><RotateCcw size={15} aria-hidden/><span className="hide-sm">New review</span></Button>}
+   <Button variant="ghost" aria-label="Ask about this" disabled={!lesson.trim()} onClick={()=>onAsk('Using the BB checklist, give the teacher short, kind feedback on this lesson response and one next step:\n\n'+lesson.slice(0,1700))}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
+   <Button variant="secondary" disabled={score===null} onClick={exportReview}><Download size={15} aria-hidden/>Export</Button>
   </>)}
   <div className="work-body review">
    <div className="ui-card review-source">

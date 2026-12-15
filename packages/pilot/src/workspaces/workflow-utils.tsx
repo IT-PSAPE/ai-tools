@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import Papa from 'papaparse'
 import {Alert,Button,Dialog,Field,TextArea} from '@psape/ui'
 
@@ -24,14 +24,26 @@ export async function exportWord(title:string,body:string) {
 export function CsvDialog({open,title,columns,current,sample,onApply,onClose}:{open:boolean;title:string;columns:string;current:string;sample:string;onApply:(csv:string)=>void;onClose:()=>void}) {
   const [csv,setCsv]=useState(current)
   const [error,setError]=useState('')
-  return <Dialog.Root open={open} onOpenChange={o=>{if(o){setCsv(current);setError('')}else onClose()}}>
+  const file=useRef<HTMLInputElement>(null)
+  useEffect(()=>{if(open){setCsv(current);setError('')}},[open,current])
+  const pick=(f?:File)=>{
+    if(!f)return
+    if(f.size>250_000){setError('Use a CSV under 250 KB.');return}
+    const reader=new FileReader()
+    reader.onload=()=>{setCsv(String(reader.result??''));setError('')}
+    reader.onerror=()=>setError('That file couldn’t be read. Try another CSV file.')
+    reader.readAsText(f)
+  }
+  return <Dialog.Root open={open} onOpenChange={o=>{if(!o)onClose()}}>
     <Dialog.Portal><Dialog.Backdrop className="ui-backdrop"/><Dialog.Popup className="ui-dialog csv-dialog">
       <Dialog.Title className="ui-dialog-title">{title}</Dialog.Title>
-      <Dialog.Description className="ui-dialog-text">Paste rows with these columns: {columns}.</Dialog.Description>
+      <Dialog.Description className="ui-dialog-text">Choose a CSV file or paste rows with these columns: {columns}.</Dialog.Description>
       <form onSubmit={e=>{e.preventDefault();try{onApply(csv);onClose()}catch(err){setError(err instanceof Error?err.message:'The CSV couldn’t be read.')}}} style={{marginTop:16}}>
         <Field label="CSV rows"><TextArea rows={8} spellCheck={false} className="mono" value={csv} onChange={e=>{setCsv(e.target.value);setError('')}}/></Field>
         {error&&<Alert tone="danger">{error}</Alert>}
         <div className="ui-dialog-actions" style={{marginTop:4}}>
+          <input ref={file} type="file" accept=".csv,text/csv" hidden aria-label="CSV file" onChange={e=>{pick(e.target.files?.[0]);e.target.value=''}}/>
+          <Button variant="secondary" onClick={()=>file.current?.click()}>Choose CSV file</Button>
           <Button variant="ghost" onClick={()=>{setCsv(sample);setError('')}} style={{marginRight:'auto'}}>Use sample data</Button>
           <Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={!csv.trim()}>Apply</Button>
         </div>

@@ -24,9 +24,9 @@ export function Education({rows,setRows,onAsk,header}:{rows:EducationRow[];setRo
   }
   return <section className="work" aria-label="Education">
     {header(<>
-      <Button variant="ghost" onClick={()=>onAsk('How are attendance and assignment submission trending, and which class needs attention?')}><MessageSquare size={15} aria-hidden/>Ask about this</Button>
-      <Button variant="secondary" onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/>Import</Button>
-      <Button variant="secondary" disabled={!now} onClick={report}><Download size={15} aria-hidden/>Export update</Button>
+      <Button variant="ghost" aria-label="Ask about this" onClick={()=>onAsk('How are attendance and assignment submission trending, and which class needs attention?')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
+      <Button variant="secondary" aria-label="Import" onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/><span className="hide-sm">Import</span></Button>
+      <Button variant="secondary" aria-label="Export update" disabled={!now} onClick={report}><Download size={15} aria-hidden/><span className="hide-sm">Export update</span></Button>
     </>)}
     <div className="work-body narrow">
       {error&&<Alert tone="danger">{error}</Alert>}
@@ -39,14 +39,14 @@ export function Education({rows,setRows,onAsk,header}:{rows:EducationRow[];setRo
         </div>
         <div className="ui-card">
           <div className="card-head"><h2>By class</h2></div>
-          <table className="data-table">
+          <div className="table-scroll"><table className="data-table">
             <thead><tr><th scope="col">Class</th><th scope="col">Attendance</th><th scope="col">Assignments submitted</th></tr></thead>
             <tbody>{now.cohorts.map(c=>{const p=previous(c.cohort),da=diff(c.attendance,p?.attendance),ds=diff(c.submission,p?.submission);return <tr key={c.cohort}>
               <th scope="row">{c.cohort}</th>
               <td><div className="meter-cell"><Bar value={c.attendance} label={c.cohort+' attendance'}/><span>{pct(c.attendance)}</span>{da!==null&&<Delta value={da}/>}</div></td>
               <td><div className="meter-cell"><Bar value={c.submission} label={c.cohort+' assignments submitted'}/><span>{pct(c.submission)}</span>{ds!==null&&<Delta value={ds}/>}</div></td>
             </tr>})}</tbody>
-          </table>
+          </table></div>
         </div>
       </>:<div className="ui-card"><EmptyState title="No education data yet">Import attendance and assignment counts for each class to see this week’s rates.</EmptyState></div>}
     </div>

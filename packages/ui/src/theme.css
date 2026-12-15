@@ -18,6 +18,7 @@
   --ink:#18181b;--ink-2:#46464d;--ink-3:#63636b;
   --accent:#27272a;--accent-hover:#18181b;--accent-ink:#ffffff;--accent-soft:#f0f0f2;--accent-text:#27272a;
   --highlight:#e8761c;--highlight-soft:#fff1e2;--highlight-text:#9a4a0b;
+  --plum:#7a5cc4;--hero-glow:transparent;
   --ok:#1f7a45;--ok-soft:#e3f4ea;--warn-text:#8a5300;--warn-soft:#fff4dc;--danger:#b42318;--danger-soft:#fdecea;
   --shadow-sm:0 1px 2px rgb(16 24 16 / 6%);
   --shadow-md:0 2px 6px rgb(16 24 16 / 5%),0 8px 24px rgb(16 24 16 / 7%);
@@ -27,10 +28,12 @@
 }
 /* MoEV: bright, fruity, leaves. Leaf green carries actions; mango is a small accent for highlights. */
 [data-app=moev]{
-  --bg:#fbfcf8;--surface:#ffffff;--sunken:#f2f5ec;--hover:#e8eee0;--line:#e2e8da;--line-strong:#c9d3bf;
+  --bg:#fcfcf6;--surface:#ffffff;--sunken:#f3f5ea;--hover:#e9eedf;--line:#e3e8d8;--line-strong:#cad3bc;
   --ink:#18241a;--ink-2:#465443;--ink-3:#5f6b5b;
   --accent:#2d7438;--accent-hover:#25632f;--accent-ink:#ffffff;--accent-soft:#e2f0dc;--accent-text:#235c2c;
   --highlight:#e8761c;--highlight-soft:#fff1e2;--highlight-text:#9a4a0b;
+  --hero-glow:radial-gradient(40% 32% at 38% 40%,rgb(255 176 72 / 16%),transparent 70%),radial-gradient(42% 34% at 62% 44%,rgb(120 190 90 / 16%),transparent 70%);
+  --shadow-md:0 2px 6px rgb(40 60 20 / 5%),0 8px 24px rgb(40 60 20 / 7%);
 }
 /* MOED: white and ministry blue, with gold for highlights. */
 [data-app=moed]{
@@ -38,6 +41,8 @@
   --ink:#0e1b33;--ink-2:#425069;--ink-3:#5d6a82;
   --accent:#1f4c9c;--accent-hover:#193f84;--accent-ink:#ffffff;--accent-soft:#e5edfa;--accent-text:#1a4189;
   --highlight:#c8962a;--highlight-soft:#fbf2dc;--highlight-text:#7d5a10;
+  --hero-glow:radial-gradient(46% 34% at 50% 40%,rgb(31 76 156 / 9%),transparent 70%),radial-gradient(24% 18% at 62% 34%,rgb(200 150 42 / 10%),transparent 70%);
+  --shadow-md:0 2px 6px rgb(14 27 51 / 5%),0 8px 24px rgb(14 27 51 / 7%);
 }
 html,body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:var(--t-base);line-height:1.5;-webkit-font-smoothing:antialiased;font-synthesis:none}
 :focus-visible{outline:none;box-shadow:var(--focus);border-radius:var(--r-sm)}
@@ -80,6 +85,7 @@ html,body{background:var(--bg);color:var(--ink);font-family:var(--font);font-siz
 .ui-send:disabled{background:var(--hover);color:var(--ink-3);cursor:not-allowed}
 .ui-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:var(--r-full);font-size:var(--t-sm);font-weight:550;color:var(--ink-2);border:1px solid var(--line);background:var(--surface);cursor:pointer;white-space:nowrap;transition:background .15s var(--ease)}
 .ui-chip:hover,.ui-chip[data-popup-open]{background:var(--sunken);color:var(--ink)}
+.ui-chip:disabled{opacity:.5;cursor:not-allowed;background:var(--surface)}
 .ui-chip[data-active=true]{background:var(--accent-soft);border-color:transparent;color:var(--accent-text)}
 .ui-chip svg{flex:none}
 
@@ -105,7 +111,7 @@ html,body{background:var(--bg);color:var(--ink);font-family:var(--font);font-siz
 .ui-dialog[data-starting-style],.ui-dialog[data-ending-style]{opacity:0;scale:.97}
 .ui-dialog-title{font-size:var(--t-lg);font-weight:650;letter-spacing:-.01em}
 .ui-dialog-text{margin-top:6px;color:var(--ink-2);font-size:var(--t-base)}
-.ui-dialog-actions{display:flex;justify-content:flex-end;gap:var(--s2);margin-top:var(--s6)}
+.ui-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--s2);margin-top:var(--s6)}
 .ui-dialog form{display:grid;gap:var(--s4)}
 
 /* ---------- Form fields ---------- */

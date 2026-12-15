@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {Alert,ArrowLeft,Badge,Button,ChevronRight,EmptyState,Field,Input,Plus,Segmented,Select,TextArea} from '@psape/ui'
+import {Alert,ArrowLeft,Badge,Button,ChevronRight,ConfirmDialog,EmptyState,Field,Input,Plus,Segmented,Select,TextArea} from '@psape/ui'
 import type {Workspace} from '@psape/domain'
 import type {Area} from '@psape/ai'
 import {areaLabel} from '../chat/conversations'
@@ -16,6 +16,7 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspac
  const [title,setTitle]=useState('')
  const [body,setBody]=useState('')
  const [kind,setKind]=useState<RecordKind>('Instruction')
+ const [removing,setRemoving]=useState(false)
  const active=editing?records.find(r=>r.id===editing.id):undefined
  const open=(r?:MemoryRecord)=>{setEditing({id:r?.id??''});setTitle(r?.title??'');setBody(r?.body??'');setKind(r?.kind??'Instruction')}
  const changeState=(state:MemoryRecord['state'])=>{
@@ -24,6 +25,7 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspac
   onChange(records.map(r=>r.id===active.id?{...r,state,updated:now}:state==='active'&&r.id===active.replaces&&r.scope===active.scope?{...r,state:'archived',updated:now}:r))
   setEditing(null)
  }
+ const remove=()=>{if(!active)return;onChange(records.filter(r=>r.id!==active.id));setEditing(null)}
  const list=records.filter(r=>r.scope===scope&&(show==='archived'?r.state==='archived':r.state!=='archived'))
  const edited=active&&(title!==active.title||body!==active.body||kind!==active.kind)
  if(editing)return <section className="memory">
@@ -40,11 +42,15 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspac
    <Field label="What should the assistant reference?" hint="Write a rule, or paste a de-identified example."><TextArea required maxLength={2000} rows={6} value={body} onChange={e=>setBody(e.target.value)}/></Field>
    <div className="memory-actions">
     {active?.state==='active'&&<Button variant="ghost" onClick={()=>changeState('archived')}>Archive</Button>}
+    {active?.state==='draft'&&<Button variant="ghost" onClick={()=>setRemoving(true)}>Discard draft</Button>}
+    {active?.state==='archived'&&<Button variant="ghost" onClick={()=>setRemoving(true)}>Delete</Button>}
     <span className="spacer"/>
-    <Button variant={active?.state==='draft'?'secondary':'primary'} type="submit" disabled={!title.trim()||!body.trim()||!!active&&!edited}>{active?.state==='active'?'Save as new draft':'Save draft'}</Button>
+    {active?.state==='archived'?<Button onClick={()=>changeState('draft')}>Restore as draft</Button>:<Button variant={active?.state==='draft'?'secondary':'primary'} type="submit" disabled={!title.trim()||!body.trim()||!!active&&!edited}>{active?.state==='active'?'Save as new draft':'Save draft'}</Button>}
     {active?.state==='draft'&&<Button disabled={!!edited} onClick={()=>changeState('active')}>Approve for chat</Button>}
    </div>
   </form>
+  <ConfirmDialog open={removing} danger title={active?.state==='draft'?'Discard this draft?':'Delete this memory?'} confirm={active?.state==='draft'?'Discard':'Delete'}
+   text="Chat won’t see it, and it can’t be brought back." onConfirm={remove} onClose={()=>setRemoving(false)}/>
  </section>
  return <section className="memory">
   <div className="memory-head"><div><h2>Memory</h2><p className="memory-sub">Approved guidance and examples that chat can use.</p></div><Button onClick={()=>open()}><Plus size={15} aria-hidden/>Add memory</Button></div>

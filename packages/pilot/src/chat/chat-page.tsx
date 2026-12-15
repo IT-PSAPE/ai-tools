@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
-import {Brain,Button,ChartNoAxesCombined,Check,ChevronDown,ClipboardCheck,Composer,Copy,Download,FileText,IconButton,ImageIcon,Menu,MenuItem,MenuPopup,PencilLine,Plus,TextArea,ThumbsUp,Wrench,BookOpen} from '@psape/ui'
+import {Brain,Button,ChartNoAxesCombined,Check,ChevronDown,ClipboardCheck,Composer,Copy,Download,FileText,IconButton,ImageIcon,Menu,MenuItem,MenuPopup,PencilLine,Plus,TextArea,ThumbsUp,Wrench,BookOpen,Square} from '@psape/ui'
 import {localPreview,type Area,type Artifact,type DraftProvider} from '@psape/ai'
 import {areaLabel,type Thread,type Turn} from './conversations'
 import {RichText} from './rich-text'
@@ -25,7 +25,8 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
  const input=useRef<HTMLTextAreaElement>(null)
  const end=useRef<HTMLDivElement>(null)
  const active=useRef<null|{cancel:()=>void}>(null)
- useEffect(()=>()=>active.current?.cancel(),[])
+ // Leaving the page doesn't stop a reply: it finishes in the background and lands in this chat.
+ useEffect(()=>()=>{active.current=null},[])
  useEffect(()=>{if(initialPrompt)input.current?.focus()},[initialPrompt])
  useEffect(()=>{if(thread.turns.length)end.current?.scrollIntoView?.({block:'end'})},[thread.turns,pending])
  const draft=async (value:string,existing?:Turn)=>{
@@ -48,6 +49,8 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
  }
  const copy=(t:Turn)=>{void navigator.clipboard?.writeText(t.response??'').then(()=>{setCopied(t.id);setTimeout(()=>setCopied(c=>c===t.id?'':c),1600)},()=>{})}
  const empty=thread.turns.length===0
+ const waiting=thread.turns.some(t=>!t.response&&!t.failed)
+ const stop=()=>active.current?.cancel()
  const isMoed=thread.workspace==='moed'
 
  const tools=<>
@@ -71,16 +74,17 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
  </>
  const composer=<Composer.Root onSubmit={e=>{e.preventDefault();void draft(prompt.trim())}}>
   <Composer.Input ref={input} aria-label="Message" placeholder={'Ask '+(isMoed?'MOED':'MoEV')+' anything'} value={prompt} maxLength={2000} onChange={e=>setPrompt(e.target.value)}/>
-  <Composer.Bar tools={tools}><Composer.Send disabled={!prompt.trim()||!!pending}/></Composer.Bar>
+  <Composer.Bar tools={tools}>{pending&&active.current?<button type="button" className="ui-send" aria-label="Stop reply" title="Stop reply" onClick={stop}><Square size={13} fill="currentColor" aria-hidden/></button>
+   :<Composer.Send disabled={!prompt.trim()||waiting}/>}</Composer.Bar>
  </Composer.Root>
 
  return <section aria-label="Chat" className="canvas" data-empty={empty||undefined}>
   {header?.(empty?'':thread.title?.trim()||thread.turns[0].prompt)}
   {empty?<div className="canvas-hero">
    <BrandMark workspace={thread.workspace} size={44}/>
-   <h1>What can I help with?</h1>
+   <h1>{thread.workspace==='moev'?'What shall we work on today?':'What can I help you prepare today?'}</h1>
    {composer}
-   <div className="suggestions">{suggestions[thread.workspace].map(({label,text,Icon})=><button className="ui-chip" key={label} onClick={()=>{setPrompt(text);input.current?.focus()}}><Icon aria-hidden size={15}/>{label}</button>)}</div>
+   <div className="suggestions">{suggestions[thread.workspace].map(({label,text,Icon})=><button className="ui-chip" key={label} onClick={()=>void draft(text)}><Icon aria-hidden size={15}/>{label}</button>)}</div>
   </div>:<>
    <div className="canvas-scroll"><div className="column">
     <ol className="conversation" aria-label="Conversation">
@@ -92,7 +96,6 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
         <ul>
          {t.steps.map((s,i)=><li key={i} data-ok={s.ok}>{s.label}{s.ok?'':' (failed)'}</li>)}
          {t.guidance&&t.guidance.length>0&&<li>Read {t.guidance.length} approved memory {t.guidance.length===1?'item':'items'}: {t.guidance.join(', ')}</li>}
-         {t.tokens!==undefined&&<li>{t.tokens.toLocaleString()} tokens</li>}
         </ul>
        </details>}
        <RichText text={t.response}/>
@@ -106,7 +109,7 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
          <IconButton size="sm" label="Good example" onClick={()=>onFeedback(t,'example')}><ThumbsUp size={15} aria-hidden/></IconButton>
          <IconButton size="sm" label="Correct it" aria-expanded={correcting===t.id} onClick={()=>setCorrecting(c=>c===t.id?'':t.id)}><PencilLine size={15} aria-hidden/></IconButton>
         </>}
-        {t.saved&&<span role="status" className="reply-saved">{t.saved==='example'?'Saved to Memory as a draft example':'Correction saved to Memory as a draft'}</span>}
+        {t.saved&&<span role="status" className="reply-saved"><Check size={14} aria-hidden/>{t.saved==='example'?'Saved as an example draft':'Correction saved as a draft'}<button type="button" className="reply-saved-link" onClick={onMemory}>Review in Memory</button></span>}
        </div>
        {correcting===t.id&&<form className="correction" onSubmit={e=>{e.preventDefault();const v=String(new FormData(e.currentTarget).get('correction')??'').trim();if(v){onFeedback?.(t,'correction',v);setCorrecting('')}}}>
         <label className="ui-field-label" htmlFor={'fix-'+t.id}>What should the answer have said?</label>
@@ -114,7 +117,7 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
         <div className="correction-actions"><Button variant="ghost" size="sm" onClick={()=>setCorrecting('')}>Cancel</Button><Button type="submit" size="sm">Save correction</Button></div>
        </form>}
       </div>}
-      {t.id===pending&&<p className="reply-pending" role="status"><span className="dots" aria-hidden><i/><i/><i/></span>Preparing a reply…</p>}
+      {(t.id===pending||!t.response&&!t.failed)&&<p className="reply-pending" role="status"><span className="dots" aria-hidden><i/><i/><i/></span>Preparing a reply…</p>}
       {t.failed&&<div className="reply-failed" role="status">The reply didn’t finish. <Button variant="secondary" size="sm" onClick={()=>void draft(t.prompt,t)}>Retry</Button></div>}
      </li>)}
     </ol>

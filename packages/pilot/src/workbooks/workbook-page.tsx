@@ -98,9 +98,10 @@ export function WorkbookPage({workspace,entryRows,onApply,snapshot,header,onAsk}
    finally{setWorking(false)}
  }
  const exportReport=()=>{
-   if(report.kind!=='exam')return
-   const lines=['DRAFT · Requires lead review',...report.rows.map(w=>dateLabel(w.week)+': '+w.total.participated+' of '+w.total.eligible+' took part ('+pct(w.total.rate)+'); average score '+pct(w.total.average)+'.'+(w.partial?' One participation mode is missing.':''))]
-   void exportWord('MOED exam report',lines.join('\n')).catch(()=>setExportError('The report couldn’t be downloaded. Try again.'))
+   const lines=report.kind==='exam'
+    ?['DRAFT · Requires lead review',...report.rows.map(w=>dateLabel(w.week)+': '+w.total.participated+' of '+w.total.eligible+' took part ('+pct(w.total.rate)+'); average score '+pct(w.total.average)+'.'+(w.partial?' One participation mode is missing.':''))]
+    :['DRAFT · Requires lead review',...report.rows.map(g=>g.group+': '+g.progressed+' of '+g.entered+' progressed ('+pct(g.rate)+').')]
+   void exportWord(report.kind==='exam'?'MOED exam report':'MoEV progression report',lines.join('\n')).catch(()=>setExportError('The report couldn’t be downloaded. Try again.'))
  }
  const groups=report.kind==='progress'?report.rows.slice(0,-1):[]
  const all=report.kind==='progress'?report.rows.at(-1):undefined
@@ -116,18 +117,17 @@ export function WorkbookPage({workspace,entryRows,onApply,snapshot,header,onAsk}
     {w.modes.map(m=><div key={m.mode} className="meter-row"><span>{m.mode==='online'?'Online':'In person'}</span><Bar value={m.rate} label={(m.mode==='online'?'Online':'In person')+' participation'}/><strong>{m.participated}/{m.eligible}</strong></div>)}
     {w.partial&&<p className="insight-note">One participation mode hasn’t been entered.</p>}
    </section>)}
-   <div className="insight-actions"><Button variant="secondary" size="sm" onClick={exportReport}><Download size={14} aria-hidden/>Export report</Button></div>
   </>:<>
    {all&&<div className="insight-stats one"><Stat label="Progressed, all groups" value={pct(all.rate)} note={all.progressed+' of '+all.entered}/></div>}
    <section className="insight-week"><h3>By group</h3>
     {groups.map(g=><div key={g.group} className="meter-row"><span>{g.group}</span><Bar value={g.rate} label={g.group+' progressed'}/><strong>{pct(g.rate)}</strong></div>)}
    </section>
   </>}
-  <div className="insight-actions"><Button variant="ghost" size="sm" onClick={()=>onAsk(report.kind==='exam'?'Compare exam participation and scores for the latest two weeks and suggest next actions.':'Summarise progression for each group and the whole church, and what to look at next.')}><MessageSquare size={14} aria-hidden/>Ask about this</Button></div>
+  <div className="insight-actions"><Button variant="ghost" size="sm" onClick={()=>onAsk(report.kind==='exam'?'Compare exam participation and scores for the latest two weeks and suggest next actions.':'Summarise progression for each group and the whole church, and what to look at next.')}><MessageSquare size={14} aria-hidden/>Ask about this</Button><Button variant="secondary" size="sm" onClick={exportReport}><Download size={14} aria-hidden/>Export report</Button></div>
  </div>
  return <section className="work workbook" aria-label={label(workspace)}>
    {header(<>
-    <Button variant="secondary" onClick={()=>void download()} disabled={working}><Download size={15} aria-hidden/><span className="hide-sm">{working?'Exporting…':'Download Excel'}</span></Button>
+    <Button variant="secondary" aria-label="Download Excel" onClick={()=>void download()} disabled={working}><Download size={15} aria-hidden/><span className="hide-sm">{working?'Exporting…':'Download Excel'}</span></Button>
     <Button ref={analysisButton} variant="secondary" aria-pressed={analysis} onClick={()=>{update(latest.current);showAnalysis(v=>!v)}}><PanelRight size={15} aria-hidden/>Analysis</Button>
    </>)}
    {exportError&&<div className="work-banner"><Alert tone="danger">{exportError}</Alert><IconButton size="sm" label="Dismiss" onClick={()=>setExportError('')}><X size={15} aria-hidden/></IconButton></div>}
