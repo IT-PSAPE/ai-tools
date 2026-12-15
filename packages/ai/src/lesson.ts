@@ -34,3 +34,26 @@ export async function scoreLesson({provider,lesson,rubric=pilotRubric,guidance=[
   },{signal})
   return {criteria:value,score:rubricScore(rubric,Object.fromEntries(value.map(c=>[c.id,c.level]))),usage,needsReview:true}
 }
+
+const cues:Record<string,string[]>={
+  objective:['objective','aim','goal','purpose','learn','learning','lesson is','set out','today we','focus'],
+  understanding:['explained','explain','discussed','discuss','answered','shared','described','showed','said','understood','realised','realized','own words','asked','example'],
+  'next-step':['next','will','follow up','follow-up','homework','plan','this week','apply','practise','practice','commit','before the next'],
+}
+/**
+ * Offline suggestions for the review, so the flow works without a model. For each criterion it
+ * picks the sentence with the most cue words: two or more cues suggest "clearly shown", one cue
+ * "partly shown". Quotes are always exact sentences from the response; a reviewer confirms each level.
+ */
+export function suggestLessonOffline(lesson:string,rubric:RubricCriterion[]=pilotRubric):LessonScore{
+  const sentences=lesson.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(Boolean)
+  const criteria=rubric.map(c=>{
+    const words=cues[c.id]??c.label.toLowerCase().split(/\s+/)
+    const scored=sentences.map(s=>({s,hits:words.filter(w=>s.toLowerCase().includes(w))})).sort((a,b)=>b.hits.length-a.hits.length)[0]
+    const hits=scored?.hits.length??0
+    const level=(hits>=2?2:hits===1?1:0) as RubricLevel
+    return {id:c.id,level,evidence:level?scored.s:'',evidenceFound:level>0,
+      reason:level?'Matched “'+scored.hits.slice(0,3).join('”, “')+'”.':'No sentence mentions this.'}
+  })
+  return {criteria,score:rubricScore(rubric,Object.fromEntries(criteria.map(c=>[c.id,c.level]))),needsReview:true}
+}

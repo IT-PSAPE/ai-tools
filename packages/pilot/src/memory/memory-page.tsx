@@ -1,56 +1,61 @@
-import {useRef,useState} from 'react'
-import {Button,Dialog,Field,Plus,X} from '@psape/ui'
+import {useState} from 'react'
+import {Alert,ArrowLeft,Badge,Button,ChevronRight,EmptyState,Field,Input,Plus,Segmented,Select,TextArea} from '@psape/ui'
 import type {Workspace} from '@psape/domain'
 import type {Area} from '@psape/ai'
 import {areaLabel} from '../chat/conversations'
 import {scopes,type MemoryRecord,type RecordKind} from './model'
 
-export function MemoryPage({workspace,records,onChange,onBack,fromArea,saved}:{workspace:Workspace;records:MemoryRecord[];onChange:(records:MemoryRecord[])=>void;onBack?:()=>void;fromArea:Area;saved:boolean}){
+const stateLabel={active:'Approved',draft:'Draft',archived:'Archived'} as const
+const stateTone={active:'accent',draft:'highlight',archived:undefined} as const
+
+/** Memory lives inside Settings: a list, and an editor that replaces the list (no dialog on a dialog). */
+export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspace:Workspace;records:MemoryRecord[];onChange:(records:MemoryRecord[])=>void;fromArea:Area;saved:boolean}){
  const [scope,setScope]=useState<Area>(fromArea)
- const [selection,setSelection]=useState('')
- const [open,setOpen]=useState(false)
- const [archive,setArchive]=useState(false)
+ const [show,setShow]=useState<'current'|'archived'>('current')
+ const [editing,setEditing]=useState<null|{id:string}>(null)
  const [title,setTitle]=useState('')
  const [body,setBody]=useState('')
  const [kind,setKind]=useState<RecordKind>('Instruction')
- const trigger=useRef<HTMLElement|null>(null)
- const active=records.find(r=>r.id===selection)
- const select=(r?:MemoryRecord)=>{trigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setSelection(r?.id??'');setTitle(r?.title??'');setBody(r?.body??'');setKind(r?.kind??'Instruction');setOpen(true)}
+ const active=editing?records.find(r=>r.id===editing.id):undefined
+ const open=(r?:MemoryRecord)=>{setEditing({id:r?.id??''});setTitle(r?.title??'');setBody(r?.body??'');setKind(r?.kind??'Instruction')}
  const changeState=(state:MemoryRecord['state'])=>{
   if(!active)return
-  onChange(records.map(r=>r.id===active.id?{...r,state,updated:new Date().toISOString()}:state==='active'&&r.id===active.replaces&&r.scope===active.scope?{...r,state:'archived',updated:new Date().toISOString()}:r))
-  setOpen(false)
+  const now=new Date().toISOString()
+  onChange(records.map(r=>r.id===active.id?{...r,state,updated:now}:state==='active'&&r.id===active.replaces&&r.scope===active.scope?{...r,state:'archived',updated:now}:r))
+  setEditing(null)
  }
- const list=records.filter(r=>r.scope===scope&&(archive?r.state==='archived':r.state!=='archived'))
+ const list=records.filter(r=>r.scope===scope&&(show==='archived'?r.state==='archived':r.state!=='archived'))
  const edited=active&&(title!==active.title||body!==active.body||kind!==active.kind)
- return <section className="memory-page">
-  <header className="studio-head"><div><h2>Memory</h2><p>Guidance and examples for chat.</p></div><button className="studio-primary" onClick={()=>select()}><Plus size={16} aria-hidden/>Add memory</button></header>
+ if(editing)return <section className="memory">
+  <button className="back-link" onClick={()=>setEditing(null)}><ArrowLeft size={15} aria-hidden/>All memory</button>
+  <div className="memory-edit-head"><h2>{active?'Review memory':'Add memory'}</h2>{active&&<Badge tone={stateTone[active.state]}>{stateLabel[active.state]}</Badge>}</div>
+  <p className="memory-sub">{areaLabel[scope]}{active?.state==='draft'?' · Chat won’t use this until it’s approved.':''}</p>
+  <form className="memory-form" onSubmit={e=>{
+   e.preventDefault();if(!title.trim()||!body.trim())return
+   const revision:MemoryRecord={id:active?.state==='draft'?active.id:crypto.randomUUID(),title:title.trim(),body:body.trim(),scope,kind,state:'draft',updated:new Date().toISOString(),replaces:active?.state==='active'?active.id:active?.replaces}
+   onChange([revision,...records.filter(r=>r.id!==revision.id)]);setEditing({id:revision.id});setTitle(revision.title);setBody(revision.body)
+  }}>
+   <Field label="Title"><Input required maxLength={100} value={title} onChange={e=>setTitle(e.target.value)} placeholder="How to explain exam participation"/></Field>
+   <Field label="Type"><Select value={kind} onChange={e=>setKind(e.target.value as RecordKind)}>{['Instruction','Rubric','Example'].map(k=><option key={k}>{k}</option>)}</Select></Field>
+   <Field label="What should the assistant reference?" hint="Write a rule, or paste a de-identified example."><TextArea required maxLength={2000} rows={6} value={body} onChange={e=>setBody(e.target.value)}/></Field>
+   <div className="memory-actions">
+    {active?.state==='active'&&<Button variant="ghost" onClick={()=>changeState('archived')}>Archive</Button>}
+    <span className="spacer"/>
+    <Button variant={active?.state==='draft'?'secondary':'primary'} type="submit" disabled={!title.trim()||!body.trim()||!!active&&!edited}>{active?.state==='active'?'Save as new draft':'Save draft'}</Button>
+    {active?.state==='draft'&&<Button disabled={!!edited} onClick={()=>changeState('active')}>Approve for chat</Button>}
+   </div>
+  </form>
+ </section>
+ return <section className="memory">
+  <div className="memory-head"><div><h2>Memory</h2><p className="memory-sub">Approved guidance and examples that chat can use.</p></div><Button onClick={()=>open()}><Plus size={15} aria-hidden/>Add memory</Button></div>
   <div className="memory-toolbar">
-    {scopes(workspace).length>1&&<label><span className="sr-only">Memory area</span><select value={scope} onChange={e=>setScope(e.target.value as Area)}>{scopes(workspace).map(a=><option key={a} value={a}>{areaLabel[a]}</option>)}</select></label>}
-    <button className="quiet-button" aria-pressed={archive} onClick={()=>setArchive(v=>!v)}>{archive?'Show current':'Show archived'}</button>
+   {scopes(workspace).length>1&&<Segmented label="Memory area" value={scope} options={scopes(workspace).map(a=>({value:a,label:areaLabel[a]}))} onChange={setScope}/>}
+   <Segmented label="Show" value={show} options={[{value:'current',label:'Current'},{value:'archived',label:'Archived'}]} onChange={setShow}/>
   </div>
-  {!saved&&<p role="alert" className="workbook-error">Browser storage is unavailable. Changes will disappear on refresh.</p>}
-  {list.length?<ul className="memory-records">{list.map(r=><li key={r.id}><button className="memory-record" onClick={()=>select(r)}><span><strong>{r.title}</strong><small>{r.kind}</small></span><span className="memory-row-state"><small>{r.state==='active'?'Approved':r.state==='draft'?'Draft':'Archived'}</small><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none"><path d="m6 4 4 4-4 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/></svg></span></button></li>)}</ul>:
-    <div className="memory-empty"><strong>{archive?'No archived entries':'No memory for '+areaLabel[scope].toLowerCase()}</strong><p>{archive?'Archived items won’t be used in chat.':'Add an instruction, rubric or example when chat needs something to refer to.'}</p></div>}
-  <footer className="memory-foot"><span>Saved in this browser only.</span>{onBack&&<button className="text-action" onClick={onBack}>Return to conversation</button>}</footer>
-  <Dialog.Root open={open} onOpenChange={setOpen}>
-   <Dialog.Portal><Dialog.Backdrop className="overlay memory-edit-backdrop"/><Dialog.Popup className="memory-dialog" finalFocus={trigger}>
-    <div className="insight-head"><Dialog.Title>{active?'Review memory':'Add memory'}</Dialog.Title><Dialog.Close className="icon-button" aria-label="Close memory editor"><X size={18}/></Dialog.Close></div>
-    <Dialog.Description className="memory-dialog-description">{areaLabel[scope]} · {active?.state==='active'?'Approved':active?.state==='archived'?'Archived':'Draft'}</Dialog.Description>
-    <form className="stack memory-form" onSubmit={e=>{
-     e.preventDefault();if(!title.trim()||!body.trim())return
-     const revision:MemoryRecord={id:active?.state==='draft'?active.id:crypto.randomUUID(),title:title.trim(),body:body.trim(),scope,kind,state:'draft',updated:new Date().toISOString(),replaces:active?.state==='active'?active.id:active?.replaces}
-     onChange([revision,...records.filter(r=>r.id!==revision.id)]);setSelection(revision.id);setTitle(revision.title);setBody(revision.body)
-    }}>
-     <Field label="Title"><input required maxLength={100} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Explain exam participation"/></Field>
-     <Field label="Type"><select value={kind} onChange={e=>setKind(e.target.value as RecordKind)}>{['Instruction','Rubric','Example'].map(k=><option key={k}>{k}</option>)}</select></Field>
-     <Field label="What should the assistant reference?"><textarea required maxLength={2000} rows={5} value={body} onChange={e=>setBody(e.target.value)} placeholder="Write a rule or paste a de-identified example."/></Field>
-     <div className="memory-form-actions"><Button className="secondary" type="submit" disabled={!title.trim()||!body.trim()||!!active&&!edited}>{active?.state==='active'?'Save revision as draft':'Save draft'}</Button>
-       {active?.state==='draft'&&<Button type="button" disabled={!!edited} onClick={()=>changeState('active')}>Approve for chat</Button>}
-       {active?.state==='active'&&<Button type="button" className="secondary" onClick={()=>changeState('archived')}>Archive</Button>}
-     </div>
-    </form>
-   </Dialog.Popup></Dialog.Portal>
-  </Dialog.Root>
+  {!saved&&<Alert>This browser can’t save memory. Changes will be lost when you reload.</Alert>}
+  {list.length?<ul className="memory-list">{list.map(r=><li key={r.id}><button className="memory-row" onClick={()=>open(r)}>
+   <span className="memory-row-text"><strong>{r.title}</strong><small>{r.kind}</small></span><Badge tone={stateTone[r.state]}>{stateLabel[r.state]}</Badge><ChevronRight size={16} aria-hidden/>
+  </button></li>)}</ul>
+  :<EmptyState title={show==='archived'?'Nothing archived':'No memory for '+areaLabel[scope].toLowerCase()+' yet'}>{show==='archived'?'Archived items aren’t used in chat.':'Add an instruction, rubric or example. Corrections you make in chat also land here as drafts.'}</EmptyState>}
  </section>
 }

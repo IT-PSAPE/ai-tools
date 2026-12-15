@@ -1,111 +1,134 @@
 import {useState,type ReactNode} from 'react'
-import {ImageIcon,BookOpen,ChartNoAxesCombined,ClipboardCheck,Dialog,Ellipsis,FolderPlus,Menu,MessageSquare,PanelLeftClose,PanelLeftOpen,Pin,SquarePen,Settings2,UserRound,X} from '@psape/ui'
+import {Archive,ArchiveRestore,BookOpen,ChartNoAxesCombined,ClipboardCheck,ConfirmDialog,Dialog,Ellipsis,Folder,FolderPlus,GraduationCap,IconButton,ImageIcon,Leaf,Menu,MenuItem,MenuPopup,
+  PanelLeftClose,PanelLeftOpen,PencilLine,Pin,PinOff,PromptDialog,Settings2,SquarePen,Trash2,UserRound,X} from '@psape/ui'
 import type {Workspace} from '@psape/domain'
 import {sidebarGroups,titleOf,type Project,type Thread,type ThreadAction} from './chat/conversations'
+
 export type View='chat'|'tracking'|'feedback'|'education'|'images'
 export const names={moev:'MoEV',moed:'MOED'}
-export function SectionIcon({view}:{view:View}){
- const Icon={chat:MessageSquare,tracking:ChartNoAxesCombined,feedback:ClipboardCheck,education:BookOpen,images:ImageIcon}[view]
- return <Icon size={17} aria-hidden/>
+export const toolLabels:Record<Workspace,[View,string][]>={
+ moev:[['tracking','Progression workbook'],['feedback','BB feedback']],
+ moed:[['tracking','Exam workbook'],['education','Education']],
+}
+export function SectionIcon({view,size=18}:{view:View;size?:number}){
+ const Icon={chat:SquarePen,tracking:ChartNoAxesCombined,feedback:ClipboardCheck,education:BookOpen,images:ImageIcon}[view]
+ return <Icon size={size} aria-hidden/>
+}
+/** The app mark: a leaf for MoEV, a graduation cap for MOED, each with its highlight colour. */
+export function BrandMark({workspace,size=30}:{workspace:Workspace;size?:number}){
+ const Icon=workspace==='moev'?Leaf:GraduationCap
+ return <span className="brand-mark" style={{width:size,height:size}} aria-hidden><Icon size={Math.round(size*.56)} strokeWidth={2.1}/><i/></span>
 }
 export type ShellProfile={name:string;avatarUrl?:string}
 type NavigationProps={workspace:Workspace;view:View;threads:Thread[];activeId:string;newChat:()=>void;changeView:(view:View)=>void;selectChat:(id:string)=>void;warm:(view:View)=>void;profile?:ShellProfile;settingsOpen:boolean;openSettings:()=>void;historySaved:boolean;projects:Project[];onThread:(id:string,action:ThreadAction)=>void;addProject:(name:string)=>string}
-function SidebarContent(p:NavigationProps) {
- const tools: [View,string][]=p.workspace==='moev'?[['tracking','Progression workbook'],['feedback','BB feedback']]:[['tracking','Exam workbook'],['education','Education']]
- return <div className="sidebar-content">
-   <nav aria-label="Main navigation">
-    <button className="side-link new-chat" aria-current={p.view==='chat'&&!p.threads.some(t=>t.id===p.activeId)?'page':undefined} onClick={p.newChat}><SquarePen size={17} aria-hidden/>New chat</button>
-    {([['images','Images'],...tools] as [View,string][]).map(([view,label])=><button key={view} className="side-link" aria-current={p.view===view?'page':undefined} onPointerEnter={()=>p.warm(view)} onFocus={()=>p.warm(view)} onClick={()=>p.changeView(view)}><SectionIcon view={view}/>{label}</button>)}
-   </nav>
-   <ChatList {...p}/>
-   <div className="side-footer">
-    <div className="profile-summary">
-     <span className="profile-avatar" aria-hidden>{p.profile?.avatarUrl?<img src={p.profile.avatarUrl} alt=""/>:p.profile?p.profile.name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase():<UserRound size={16}/>}</span>
-     <span className="profile-name">{p.profile?.name??'Local preview'}</span>
-    </div>
-    <button className="icon-button profile-settings" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-expanded={p.settingsOpen} onClick={p.openSettings}><Settings2 size={17} aria-hidden/></button>
-   </div>
+
+/** Shared header for every page: navigation controls, the page title, then page actions. */
+export function PageHeader({controls,title,actions,divider}:{controls:ReactNode;title:ReactNode;actions?:ReactNode;divider?:boolean}){
+ return <header className="page-header" data-divider={divider||undefined}>
+  {controls}
+  {title?<h1 className="page-title">{title}</h1>:<span className="page-title" aria-hidden/>}
+  {actions&&<div className="page-actions">{actions}</div>}
+ </header>
+}
+
+function SidebarContent(p:NavigationProps&{onCollapse?:()=>void;closeButton?:ReactNode}) {
+ const isNewChat=p.view==='chat'&&!p.threads.some(t=>t.id===p.activeId)
+ return <div className="sidebar">
+  <div className="sidebar-top">
+   <div className="brand"><BrandMark workspace={p.workspace}/><span className="brand-name">{names[p.workspace]}<small>AI tools</small></span></div>
+   {p.onCollapse&&<IconButton label="Close sidebar" onClick={p.onCollapse}><PanelLeftClose size={18} aria-hidden/></IconButton>}
+   {p.closeButton}
+  </div>
+  <nav aria-label="Main navigation" className="nav-main">
+   <button className="nav-item nav-new" aria-current={isNewChat?'page':undefined} onClick={p.newChat}><SquarePen size={18} aria-hidden/>New chat</button>
+   {([['images','Images'],...toolLabels[p.workspace]] as [View,string][]).map(([view,label])=>
+    <button key={view} className="nav-item" aria-current={p.view===view?'page':undefined} onPointerEnter={()=>p.warm(view)} onFocus={()=>p.warm(view)} onClick={()=>p.changeView(view)}><SectionIcon view={view}/>{label}</button>)}
+  </nav>
+  <ChatList {...p}/>
+  <div className="sidebar-foot">
+   <span className="avatar" aria-hidden>{p.profile?.avatarUrl?<img src={p.profile.avatarUrl} alt=""/>:p.profile?p.profile.name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase():<UserRound size={16}/>}</span>
+   <span className="avatar-name">{p.profile?.name??'Guest'}</span>
+   <IconButton label="Settings" aria-haspopup="dialog" aria-expanded={p.settingsOpen} onClick={p.openSettings}><Settings2 size={18} aria-hidden/></IconButton>
+  </div>
  </div>
 }
+
 export function AppShell({nav,children,open,changeOpen,mobileOpen,changeMobile}:{nav:NavigationProps;children:(navigationControls:ReactNode)=>ReactNode;open:boolean;changeOpen:()=>void;mobileOpen:boolean;changeMobile:(open:boolean)=>void}){
  const navigationControls=<>
-  {!open&&<button className="icon-button desktop-toggle" onClick={changeOpen} aria-label="Open sidebar"><PanelLeftOpen aria-hidden size={19}/></button>}
+  {!open&&<IconButton label="Open sidebar" className="desktop-toggle" onClick={changeOpen}><PanelLeftOpen size={18} aria-hidden/></IconButton>}
+  <IconButton label="Start new chat" className="new-chat-toggle" data-sidebar={open?'open':'closed'} onClick={nav.newChat}><SquarePen size={18} aria-hidden/></IconButton>
   <Dialog.Root open={mobileOpen} onOpenChange={changeMobile}>
-   <Dialog.Trigger className="icon-button mobile-toggle" aria-label="Open navigation"><PanelLeftOpen aria-hidden size={20}/></Dialog.Trigger>
-   <Dialog.Portal><Dialog.Backdrop className="overlay"/><Dialog.Popup className="mobile-sidebar">
-    <div className="side-top"><Dialog.Title>{names[nav.workspace]} AI Tools</Dialog.Title><Dialog.Close className="icon-button" aria-label="Close navigation"><X size={20} aria-hidden/></Dialog.Close></div>
-    <SidebarContent {...nav}/>
+   <Dialog.Trigger className="ui-icon-btn mobile-toggle" aria-label="Open navigation" title="Open navigation"><PanelLeftOpen size={18} aria-hidden/></Dialog.Trigger>
+   <Dialog.Portal><Dialog.Backdrop className="ui-backdrop"/><Dialog.Popup className="mobile-drawer" aria-label="Navigation">
+    <Dialog.Title className="sr-only">Navigation</Dialog.Title>
+    <SidebarContent {...nav} closeButton={<Dialog.Close className="ui-icon-btn" aria-label="Close navigation"><X size={18} aria-hidden/></Dialog.Close>}/>
    </Dialog.Popup></Dialog.Portal>
   </Dialog.Root>
  </>
- return <div className="app-shell">
-   <aside className="desktop-sidebar" data-open={open} aria-label="Sidebar">
-    {open&&<><div className="side-top"><strong>{names[nav.workspace]} AI Tools</strong><button className="icon-button" onClick={changeOpen} aria-label="Close sidebar"><PanelLeftClose aria-hidden size={19}/></button></div><SidebarContent {...nav}/></>}
-   </aside>
-   <div className="main-shell">
-    {nav.view!=='tracking'&&<header className="topbar">
-     <div className="flex items-center gap-2">
-      {navigationControls}
-      <strong>{nav.view==='images'?'Images':names[nav.workspace]}</strong>
-     </div>
-     <div className="flex items-center gap-2"><button className={open?'icon-button new-chat-when-compact':'icon-button'} aria-label="Start new chat" onClick={nav.newChat}><SquarePen size={19} aria-hidden/></button></div>
-    </header>}
-    <main className="main-content">{children(navigationControls)}</main>
-   </div>
-  </div>
+ return <div className="app-shell" data-app={nav.workspace}>
+  {open&&<aside className="desktop-sidebar" aria-label="Sidebar"><SidebarContent {...nav} onCollapse={changeOpen}/></aside>}
+  <main className="main">{children(navigationControls)}</main>
+ </div>
 }
 
-function ChatRow({thread,p,renaming,setRenaming}:{thread:Thread;p:NavigationProps;renaming:boolean;setRenaming:(id:string)=>void}){
+type Pending={kind:'rename'|'delete'|'project';thread?:Thread}
+function ChatRow({thread,p,ask}:{thread:Thread;p:NavigationProps;ask:(value:Pending)=>void}){
  const title=titleOf(thread)
- const [moving,setMoving]=useState(false)
- if(renaming)return <form className="side-rename" onSubmit={e=>{e.preventDefault();const v=new FormData(e.currentTarget).get('title');p.onThread(thread.id,{type:'rename',title:String(v??'')});setRenaming('')}}>
-  <input name="title" aria-label="Chat name" defaultValue={title} maxLength={80} autoFocus onBlur={e=>e.currentTarget.form?.requestSubmit()} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();setRenaming('')}}}/>
- </form>
  const act=(action:ThreadAction)=>p.onThread(thread.id,action)
  return <div className="thread-row">
-  <button className="side-link thread-link" title={title} aria-current={p.view==='chat'&&p.activeId===thread.id?'page':undefined} onClick={()=>p.selectChat(thread.id)}>{thread.pinned&&<Pin size={13} aria-hidden className="thread-pin"/>}<span>{title}</span></button>
-  <Menu.Root onOpenChange={open=>{if(!open)setMoving(false)}}>
-   <Menu.Trigger className="icon-button thread-more" aria-label={'More options for '+title}><Ellipsis size={16} aria-hidden/></Menu.Trigger>
-   <Menu.Portal><Menu.Positioner sideOffset={4} align="start"><Menu.Popup className="workspace-menu">
-    {moving?<>
-     {p.projects.map(pr=><Menu.Item key={pr.id} className="menu-item" disabled={thread.projectId===pr.id} onClick={()=>act({type:'move',projectId:pr.id})}>{pr.name}</Menu.Item>)}
-     {thread.projectId&&<Menu.Item className="menu-item" onClick={()=>act({type:'move'})}>Remove from project</Menu.Item>}
-     <Menu.Item className="menu-item" onClick={()=>{const name=window.prompt('Project name');if(name?.trim())act({type:'move',projectId:p.addProject(name)})}}>New project…</Menu.Item>
-    </>:<>
-     <Menu.Item className="menu-item" onClick={()=>setRenaming(thread.id)}>Rename</Menu.Item>
-     {!thread.archived&&<Menu.Item className="menu-item" onClick={()=>act({type:thread.pinned?'unpin':'pin'})}>{thread.pinned?'Unpin':'Pin'}</Menu.Item>}
-     {!thread.archived&&<Menu.Item className="menu-item" closeOnClick={false} onClick={()=>setMoving(true)}>Move to project</Menu.Item>}
-     <Menu.Item className="menu-item" onClick={()=>act({type:thread.archived?'restore':'archive'})}>{thread.archived?'Restore':'Archive'}</Menu.Item>
-     <Menu.Item className="menu-item menu-danger" onClick={()=>{if(window.confirm('Delete “'+title+'”? This can’t be undone.'))act({type:'delete'})}}>Delete</Menu.Item>
-    </>}
-   </Menu.Popup></Menu.Positioner></Menu.Portal>
+  <button className="nav-item thread-link" title={title} aria-current={p.view==='chat'&&p.activeId===thread.id?'page':undefined} onClick={()=>p.selectChat(thread.id)}>
+   {thread.pinned&&<Pin size={13} aria-hidden className="thread-pin"/>}<span>{title}</span>
+  </button>
+  <Menu.Root>
+   <Menu.Trigger className="ui-icon-btn thread-more" data-size="sm" aria-label={'More options for '+title}><Ellipsis size={16} aria-hidden/></Menu.Trigger>
+   <MenuPopup>
+    <MenuItem onClick={()=>ask({kind:'rename',thread})}><PencilLine size={16} aria-hidden/>Rename</MenuItem>
+    {!thread.archived&&<MenuItem onClick={()=>act({type:thread.pinned?'unpin':'pin'})}>{thread.pinned?<PinOff size={16} aria-hidden/>:<Pin size={16} aria-hidden/>}{thread.pinned?'Unpin':'Pin'}</MenuItem>}
+    {!thread.archived&&<Menu.SubmenuRoot>
+     <Menu.SubmenuTrigger className="ui-menu-item"><Folder size={16} aria-hidden/>Move to project</Menu.SubmenuTrigger>
+     <Menu.Portal><Menu.Positioner sideOffset={4} alignOffset={-6}><Menu.Popup className="ui-menu">
+      {p.projects.map(pr=><MenuItem key={pr.id} disabled={thread.projectId===pr.id} onClick={()=>act({type:'move',projectId:pr.id})}><Folder size={16} aria-hidden/>{pr.name}</MenuItem>)}
+      {thread.projectId&&<MenuItem onClick={()=>act({type:'move'})}><X size={16} aria-hidden/>Remove from project</MenuItem>}
+      {(p.projects.length>0||thread.projectId)&&<div className="ui-menu-sep"/>}
+      <MenuItem onClick={()=>ask({kind:'project',thread})}><FolderPlus size={16} aria-hidden/>New project…</MenuItem>
+     </Menu.Popup></Menu.Positioner></Menu.Portal>
+    </Menu.SubmenuRoot>}
+    <MenuItem onClick={()=>act({type:thread.archived?'restore':'archive'})}>{thread.archived?<ArchiveRestore size={16} aria-hidden/>:<Archive size={16} aria-hidden/>}{thread.archived?'Restore':'Archive'}</MenuItem>
+    <div className="ui-menu-sep"/>
+    <MenuItem danger onClick={()=>ask({kind:'delete',thread})}><Trash2 size={16} aria-hidden/>Delete</MenuItem>
+   </MenuPopup>
   </Menu.Root>
  </div>
 }
 function ChatList(p:NavigationProps){
- const [renaming,setRenaming]=useState('')
+ const [pending,setPending]=useState<Pending|null>(null)
  const [showArchived,setShowArchived]=useState(false)
- const [naming,setNaming]=useState(false)
  const g=sidebarGroups(p.threads,p.projects)
- const rows=(list:Thread[])=>list.map(t=><ChatRow key={t.id} thread={t} p={p} renaming={renaming===t.id} setRenaming={setRenaming}/>)
- return <>
-  {g.pinned.length>0&&<nav aria-label="Pinned chats" className="side-section"><h2>Pinned</h2>{rows(g.pinned)}</nav>}
-  <nav aria-label="Projects" className="side-section">
-   <div className="side-heading"><h2>Projects</h2><button className="icon-button" aria-label="New project" title="New project" onClick={()=>setNaming(true)}><FolderPlus size={15} aria-hidden/></button></div>
-   {naming&&<form className="side-rename" onSubmit={e=>{e.preventDefault();const v=String(new FormData(e.currentTarget).get('name')??'');if(v.trim())p.addProject(v);setNaming(false)}}>
-    <input name="name" aria-label="Project name" placeholder="Project name" maxLength={60} autoFocus onBlur={e=>e.currentTarget.form?.requestSubmit()} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();setNaming(false)}}}/>
-   </form>}
-   {g.projects.map(({project,threads})=><details key={project.id} className="side-project" open>
-    <summary>{project.name}<small>{threads.length}</small></summary>
-    {threads.length?rows(threads):<p className="side-empty">Use a chat’s menu to move it here.</p>}
+ const rows=(list:Thread[])=>list.map(t=><ChatRow key={t.id} thread={t} p={p} ask={setPending}/>)
+ const close=()=>setPending(null)
+ const target=pending?.thread
+ return <div className="nav-lists">
+  {g.pinned.length>0&&<nav aria-label="Pinned chats" className="nav-section"><h2>Pinned</h2>{rows(g.pinned)}</nav>}
+  <nav aria-label="Projects" className="nav-section">
+   <div className="nav-heading"><h2>Projects</h2><IconButton size="sm" label="New project" onClick={()=>setPending({kind:'project'})}><FolderPlus size={15} aria-hidden/></IconButton></div>
+   {g.projects.map(({project,threads})=><details key={project.id} className="nav-project" open>
+    <summary><Folder size={16} aria-hidden/><span>{project.name}</span><small>{threads.length}</small></summary>
+    {threads.length?rows(threads):<p className="nav-empty">Move a chat here from its menu.</p>}
    </details>)}
-   {!g.projects.length&&!naming&&<p className="side-empty">Group related chats in a project.</p>}
+   {!g.projects.length&&<p className="nav-empty">Group related chats in a project.</p>}
   </nav>
-  <nav aria-label="Your chats" className="side-section"><h2>Your chats</h2>
-   {g.recent.length?rows(g.recent):<p className="side-empty">Chats appear after you send a message.</p>}
-   {!p.historySaved&&<p className="side-empty" role="alert">History couldn’t be saved on this browser.</p>}
-   {g.archived.length>0&&<button className="text-action side-archive-toggle" aria-expanded={showArchived} onClick={()=>setShowArchived(v=>!v)}>{showArchived?'Hide archived':'Archived ('+g.archived.length+')'}</button>}
+  <nav aria-label="Your chats" className="nav-section">
+   <h2>Chats</h2>
+   {g.recent.length?rows(g.recent):<p className="nav-empty">Your conversations will appear here.</p>}
+   {!p.historySaved&&<p className="nav-empty" role="alert">History couldn’t be saved in this browser.</p>}
+   {g.archived.length>0&&<button className="nav-more" aria-expanded={showArchived} onClick={()=>setShowArchived(v=>!v)}>{showArchived?'Hide archived':'Archived ('+g.archived.length+')'}</button>}
    {showArchived&&rows(g.archived)}
   </nav>
- </>
+  <PromptDialog open={pending?.kind==='rename'} title="Rename chat" label="Chat name" confirm="Rename" maxLength={80} initial={target?titleOf(target):''}
+   onSubmit={v=>target&&p.onThread(target.id,{type:'rename',title:v})} onClose={close}/>
+  <PromptDialog open={pending?.kind==='project'} title="New project" label="Project name" confirm="Create project"
+   onSubmit={v=>{const id=p.addProject(v);if(target)p.onThread(target.id,{type:'move',projectId:id})}} onClose={close}/>
+  <ConfirmDialog open={pending?.kind==='delete'} danger title="Delete chat?" confirm="Delete"
+   text={target?'“'+titleOf(target)+'” will be removed from this browser. This can’t be undone.':''} onConfirm={()=>target&&p.onThread(target.id,{type:'delete'})} onClose={close}/>
+ </div>
 }

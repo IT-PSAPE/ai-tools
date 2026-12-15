@@ -1,4 +1,4 @@
-import { demoEducation,demoExam,demoFunnel,demoProgress,demoReasons,educationRows,examRows,examSummary,funnelRows,progressRows,progressSummary,reasonRows,type Workspace } from '@psape/domain'
+import { demoExam,demoFunnel,demoProgress,demoReasons,examRows,examSummary,funnelRows,progressRows,progressSummary,reasonRows,type EducationRow,type Workspace } from '@psape/domain'
 import type { MinistryData } from '@psape/ai'
 
 export type Value=number|string|{formula:string;result?:number|string}
@@ -35,12 +35,12 @@ const safe=<T,>(fn:()=>T)=>{try{return fn()}catch{return undefined}}
  * What the AI tools can read. Exam and progression figures come from the workbook the user edits;
  * reasons, funnel stages and education figures are synthetic samples until those sources are agreed.
  */
-export function ministryData(app:Workspace,entries:Value[][]):MinistryData{
+export function ministryData(app:Workspace,entries:Value[][],education:EducationRow[]=[]):MinistryData{
  const rows=entries.map(cells=>Object.fromEntries(columns(app).map((k,i)=>[k,String(cells[i]??'')])))
  const source='workbook (synthetic pilot rows)',demo='synthetic sample, not real data'
  return app==='moed'?{
   exam:safe(()=>({rows:examRows(rows),source})),
-  education:{rows:educationRows(sample(demoEducation)),source:demo},
+  education:{rows:education,source:'education page (synthetic pilot rows)'},
  }:{
   progress:safe(()=>({rows:progressRows(rows),source})),
   funnel:{rows:funnelRows(sample(demoFunnel)),source:demo},

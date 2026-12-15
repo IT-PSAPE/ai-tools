@@ -44,7 +44,6 @@ it('answers offline with a tool step and turns a correction into a draft memory'
 })
 
 it('pins and deletes a chat from the sidebar menu',async()=>{
- vi.spyOn(window,'confirm').mockReturnValue(true)
  const user=userEvent.setup()
  render(<App workspace="moed"/>)
  fireEvent.change(screen.getByRole('textbox',{name:'Message'}),{target:{value:'Exam rate this week'}})
@@ -56,6 +55,8 @@ it('pins and deletes a chat from the sidebar menu',async()=>{
  await waitFor(()=>expect(within(sidebar).getByRole('navigation',{name:'Pinned chats'})).toBeTruthy())
  await user.click(within(sidebar).getByRole('button',{name:'More options for Exam rate this week'}))
  await user.click(await screen.findByRole('menuitem',{name:'Delete'}))
+ const confirm=await screen.findByRole('alertdialog',{name:'Delete chat?'})
+ await user.click(within(confirm).getByRole('button',{name:'Delete'}))
  await waitFor(()=>expect(within(sidebar).queryByText('Exam rate this week')).toBeNull())
 })
 
@@ -69,9 +70,11 @@ it('suggests lesson scores only from quotes found in the response, and needs a l
  const model:ModelProvider={label:'Test model',live:true,complete:async()=>({text:reply,toolCalls:[],finish:'stop'})}
  render(<App workspace="moev" model={model}/>)
  await user.click(screen.getByRole('button',{name:'BB feedback'}))
- fireEvent.change(await screen.findByLabelText('Synthetic lesson response'),{target:{value:lesson}})
- await user.click(screen.getByRole('button',{name:'Suggest scores with AI'}))
- expect(await screen.findByText(/AI suggestions filled in/)).toBeTruthy()
+ fireEvent.change(await screen.findByLabelText('Lesson response'),{target:{value:lesson}})
+ await user.click(screen.getByRole('button',{name:'Suggest scores'}))
+ expect(await screen.findByText(/Suggestions are filled in/)).toBeTruthy()
  const excerpts=screen.getAllByLabelText(/excerpt$/) as HTMLInputElement[]
- expect(excerpts.map(e=>e.value)).toEqual(['The objective is to explain the parable','Students discuss the questions in pairs',''])
+ // The invented quote is dropped, so that item falls back to “Not shown” and nothing unbacked is highlighted.
+ expect(excerpts.map(e=>e.value)).toEqual(['The objective is to explain the parable','Students discuss the questions in pairs'])
+ expect(document.querySelectorAll('.lesson-text mark')).toHaveLength(2)
 })

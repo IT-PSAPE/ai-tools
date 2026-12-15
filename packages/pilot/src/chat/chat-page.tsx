@@ -1,28 +1,33 @@
-import {useEffect,useRef,useState} from 'react'
-import {ImageIcon,BookOpen,ChartNoAxesCombined,ClipboardCheck,Composer,Settings2,Button,FileText,ThumbsUp,PencilLine,Wrench} from '@psape/ui'
+import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {Brain,Button,ChartNoAxesCombined,Check,ChevronDown,ClipboardCheck,Composer,Copy,Download,FileText,IconButton,ImageIcon,Menu,MenuItem,MenuPopup,PencilLine,Plus,TextArea,ThumbsUp,Wrench,BookOpen} from '@psape/ui'
 import {localPreview,type Area,type Artifact,type DraftProvider} from '@psape/ai'
-import {type Thread,type Turn} from './conversations'
+import {areaLabel,type Thread,type Turn} from './conversations'
+import {RichText} from './rich-text'
 import {exportWord} from '../workspaces/workflow-utils'
+import {BrandMark} from '../navigation'
 
 const suggestions={
- moev:[{label:'Why fruit didn’t progress',text:'What are the main reasons fruit didn’t progress, and which group is most affected?',Icon:ChartNoAxesCombined},{label:'Explain progression',text:'Summarise EV progression for each group and the whole church.',Icon:ChartNoAxesCombined},{label:'Review a BB lesson',text:'Help me review a synthetic lesson response against a checklist.',Icon:ClipboardCheck}],
- moed:[{label:'Compare exam weeks',text:'Compare this week’s exam participation and scores with last week, including physical and online, and suggest next actions.',Icon:ChartNoAxesCombined},{label:'Attendance and assignments',text:'How are attendance and assignment submission trending?',Icon:BookOpen},{label:'Draft an exam update',text:'Write a weekly exam report document I can share with the team.',Icon:FileText}]
+ moev:[{label:'Why fruit didn’t progress',text:'What are the main reasons fruit didn’t progress, and which group is most affected?',Icon:ChartNoAxesCombined},{label:'Progression by group',text:'Summarise EV progression for each group and the whole church.',Icon:ChartNoAxesCombined},{label:'Review a BB lesson',text:'What makes a strong BB lesson response? Give me a short checklist.',Icon:ClipboardCheck}],
+ moed:[{label:'Compare exam weeks',text:'Compare this week’s exam participation and scores with last week, including in-person and online, and suggest next actions.',Icon:ChartNoAxesCombined},{label:'Attendance and assignments',text:'How are attendance and assignment submission trending?',Icon:BookOpen},{label:'Draft an exam update',text:'Write a weekly exam report document I can share with the team.',Icon:FileText}]
 }
 export type SaveFeedback=(turn:Turn,kind:'example'|'correction',correction?:string)=>void
 const documentText=(d:Artifact)=>d.sections.map(s=>s.heading+'\n'+s.body).join('\n\n')
-export function ChatPage({thread,guidance,memoryTitles,onMemory,onImages,setArea,onTurn,onFinish,provider=localPreview,live=false,modelLabel,timeoutMs=8000,onFeedback}:{
- thread:Thread;guidance:string;memoryTitles:string[];onMemory:()=>void;onImages:()=>void;setArea:(area:Area)=>void;
- onTurn:(turn:Turn)=>void;onFinish:(id:string,update:Partial<Turn>)=>void;provider?:DraftProvider;live?:boolean;modelLabel?:string;timeoutMs?:number;onFeedback?:SaveFeedback
+
+export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImages,setArea,onTurn,onFinish,provider=localPreview,timeoutMs=8000,onFeedback,initialPrompt=''}:{
+ thread:Thread;header?:(title:string)=>ReactNode;guidance?:string;memoryTitles:string[];onMemory:()=>void;onImages:()=>void;setArea:(area:Area)=>void;
+ onTurn:(turn:Turn)=>void;onFinish:(id:string,update:Partial<Turn>)=>void;provider?:DraftProvider;live?:boolean;modelLabel?:string;timeoutMs?:number;onFeedback?:SaveFeedback;initialPrompt?:string
 }) {
- const [prompt,setPrompt]=useState('')
+ const [prompt,setPrompt]=useState(initialPrompt)
  const [pending,setPending]=useState<null|string>(null)
  const [correcting,setCorrecting]=useState('')
+ const [copied,setCopied]=useState('')
  const [docError,setDocError]=useState('')
  const input=useRef<HTMLTextAreaElement>(null)
  const end=useRef<HTMLDivElement>(null)
  const active=useRef<null|{cancel:()=>void}>(null)
  useEffect(()=>()=>active.current?.cancel(),[])
- useEffect(()=>{if(thread.turns.length)end.current?.scrollIntoView?.({block:'nearest'})},[thread.turns])
+ useEffect(()=>{if(initialPrompt)input.current?.focus()},[initialPrompt])
+ useEffect(()=>{if(thread.turns.length)end.current?.scrollIntoView?.({block:'end'})},[thread.turns,pending])
  const draft=async (value:string,existing?:Turn)=>{
    if(!value.trim()||active.current)return
    const id=existing?.id??crypto.randomUUID()
@@ -41,52 +46,82 @@ export function ChatPage({thread,guidance,memoryTitles,onMemory,onImages,setArea
    }catch{if(mounted)onFinish(id,{failed:true})}
    finally{clearTimeout(handle);active.current=null;if(mounted)setPending(null)}
  }
+ const copy=(t:Turn)=>{void navigator.clipboard?.writeText(t.response??'').then(()=>{setCopied(t.id);setTimeout(()=>setCopied(c=>c===t.id?'':c),1600)},()=>{})}
  const empty=thread.turns.length===0
- return <section aria-label="Chat workspace" className={empty?'chat-page chat-empty':'chat-page chat-active'}>
-   {!empty&&<div className="chat-scroll"><div className="chat-column"><ol className="conversation" aria-label="Conversation">
+ const isMoed=thread.workspace==='moed'
+
+ const tools=<>
+  <Menu.Root>
+   <Menu.Trigger className="ui-icon-btn" aria-label="Add" title="Add"><Plus size={19} aria-hidden/></Menu.Trigger>
+   <MenuPopup side="top">
+    <MenuItem onClick={onImages}><ImageIcon size={16} aria-hidden/>Create an image</MenuItem>
+    <MenuItem onClick={onMemory}><Brain size={16} aria-hidden/>Memory and guidance</MenuItem>
+   </MenuPopup>
+  </Menu.Root>
+  {isMoed&&<Menu.Root>
+   <Menu.Trigger className="ui-chip" disabled={!empty} aria-label={'Chat area: '+areaLabel[thread.area]}>{areaLabel[thread.area]}{empty&&<ChevronDown size={14} aria-hidden/>}</Menu.Trigger>
+   <MenuPopup side="top">
+    <div className="ui-menu-label">What is this chat about?</div>
+    {(['exam','education'] as Area[]).map(a=><MenuItem key={a} onClick={()=>setArea(a)}>{a==='exam'?<ChartNoAxesCombined size={16} aria-hidden/>:<BookOpen size={16} aria-hidden/>}{areaLabel[a]}{thread.area===a&&<Check size={15} className="ui-menu-check" aria-hidden/>}</MenuItem>)}
+   </MenuPopup>
+  </Menu.Root>}
+  {memoryTitles.length>0&&<button type="button" className="ui-chip" data-active="true" onClick={onMemory} title={memoryTitles.join(' · ')} aria-label={'Approved memory in use: '+memoryTitles.join(', ')}>
+   <Brain size={14} aria-hidden/>{memoryTitles.length} in memory
+  </button>}
+ </>
+ const composer=<Composer.Root onSubmit={e=>{e.preventDefault();void draft(prompt.trim())}}>
+  <Composer.Input ref={input} aria-label="Message" placeholder={'Ask '+(isMoed?'MOED':'MoEV')+' anything'} value={prompt} maxLength={2000} onChange={e=>setPrompt(e.target.value)}/>
+  <Composer.Bar tools={tools}><Composer.Send disabled={!prompt.trim()||!!pending}/></Composer.Bar>
+ </Composer.Root>
+
+ return <section aria-label="Chat" className="canvas" data-empty={empty||undefined}>
+  {header?.(empty?'':thread.title?.trim()||thread.turns[0].prompt)}
+  {empty?<div className="canvas-hero">
+   <BrandMark workspace={thread.workspace} size={44}/>
+   <h1>What can I help with?</h1>
+   {composer}
+   <div className="suggestions">{suggestions[thread.workspace].map(({label,text,Icon})=><button className="ui-chip" key={label} onClick={()=>{setPrompt(text);input.current?.focus()}}><Icon aria-hidden size={15}/>{label}</button>)}</div>
+  </div>:<>
+   <div className="canvas-scroll"><div className="column">
+    <ol className="conversation" aria-label="Conversation">
      {thread.turns.map(t=><li key={t.id} className="turn">
-       <p className="user-bubble">{t.prompt}</p>
-       {t.response&&<div className="assistant-turn">
-        {t.steps&&t.steps.length>0&&<details className="tool-steps"><summary><Wrench size={13} aria-hidden/>Used {t.steps.length===1?t.steps[0].label.toLowerCase():t.steps.length+' tools'}</summary>
-         <ul>{t.steps.map((s,i)=><li key={i} data-ok={s.ok}>{s.label}{s.ok?'':' (failed)'}</li>)}</ul></details>}
-        <p className="assistant-message">{t.response}</p>
-        {t.documents?.map((d,i)=><button key={i} className="doc-chip" onClick={()=>void exportWord(d.title,'DRAFT · Requires lead review\n\n'+documentText(d)).catch(()=>setDocError('Could not export the document. Please try again.'))}><FileText size={16} aria-hidden/>{d.title} · Download Word draft</button>)}
-        <div className="reply-meta">
-         {t.guidance&&t.guidance.length>0&&<span title={t.guidance.join(', ')}>Used {t.guidance.length} memory {t.guidance.length===1?'item':'items'}</span>}
-         {t.tokens!==undefined&&<span>{t.tokens.toLocaleString()} tokens</span>}
-         {onFeedback&&(t.saved?<span role="status">{t.saved==='example'?'Saved as a draft example in Memory':'Correction saved as a draft in Memory'}</span>:<>
-          <button type="button" className="quiet-button" onClick={()=>onFeedback(t,'example')}><ThumbsUp size={13} aria-hidden/>Good example</button>
-          <button type="button" className="quiet-button" aria-expanded={correcting===t.id} onClick={()=>setCorrecting(c=>c===t.id?'':t.id)}><PencilLine size={13} aria-hidden/>Correct it</button>
-         </>)}
-        </div>
-        {correcting===t.id&&<form className="correction" onSubmit={e=>{e.preventDefault();const v=String(new FormData(e.currentTarget).get('correction')??'').trim();if(v){onFeedback?.(t,'correction',v);setCorrecting('')}}}>
-         <label className="sr-only" htmlFor={'fix-'+t.id}>What should the answer have said?</label>
-         <textarea id={'fix-'+t.id} name="correction" rows={3} maxLength={1500} placeholder="What should the answer have said? This becomes a draft in Memory for a lead to approve." autoFocus/>
-         <div><Button type="submit">Save correction</Button></div>
-        </form>}
-       </div>}
-       {t.id===pending&&<p className="assistant-message pending" role="status">Preparing a reply…</p>}
-       {t.failed&&<div className="assistant-message" role="status">The reply didn’t finish. <Button className="secondary" onClick={()=>void draft(t.prompt,t)}>Retry</Button></div>}
+      <p className="user-bubble">{t.prompt}</p>
+      {t.response&&<div className="reply">
+       {t.steps&&t.steps.length>0&&<details className="reply-steps">
+        <summary><Wrench size={14} aria-hidden/>Used {t.steps.length===1?t.steps[0].label.toLowerCase():t.steps.length+' tools'}<ChevronDown size={14} aria-hidden className="reply-steps-chevron"/></summary>
+        <ul>
+         {t.steps.map((s,i)=><li key={i} data-ok={s.ok}>{s.label}{s.ok?'':' (failed)'}</li>)}
+         {t.guidance&&t.guidance.length>0&&<li>Read {t.guidance.length} approved memory {t.guidance.length===1?'item':'items'}: {t.guidance.join(', ')}</li>}
+         {t.tokens!==undefined&&<li>{t.tokens.toLocaleString()} tokens</li>}
+        </ul>
+       </details>}
+       <RichText text={t.response}/>
+       {t.documents?.map((d,i)=><button key={i} className="doc-card" onClick={()=>void exportWord(d.title,'DRAFT · Requires lead review\n\n'+documentText(d)).catch(()=>setDocError('The document couldn’t be downloaded. Try again.'))}>
+        <span className="doc-card-icon"><FileText size={18} aria-hidden/></span><span className="doc-card-text"><strong>{d.title}</strong><small>Word document</small></span><Download size={17} aria-hidden className="doc-card-action"/>
+        <span className="sr-only">Download</span>
+       </button>)}
+       <div className="reply-actions">
+        <IconButton size="sm" label={copied===t.id?'Copied':'Copy reply'} onClick={()=>copy(t)}>{copied===t.id?<Check size={15} aria-hidden/>:<Copy size={15} aria-hidden/>}</IconButton>
+        {onFeedback&&!t.saved&&<>
+         <IconButton size="sm" label="Good example" onClick={()=>onFeedback(t,'example')}><ThumbsUp size={15} aria-hidden/></IconButton>
+         <IconButton size="sm" label="Correct it" aria-expanded={correcting===t.id} onClick={()=>setCorrecting(c=>c===t.id?'':t.id)}><PencilLine size={15} aria-hidden/></IconButton>
+        </>}
+        {t.saved&&<span role="status" className="reply-saved">{t.saved==='example'?'Saved to Memory as a draft example':'Correction saved to Memory as a draft'}</span>}
+       </div>
+       {correcting===t.id&&<form className="correction" onSubmit={e=>{e.preventDefault();const v=String(new FormData(e.currentTarget).get('correction')??'').trim();if(v){onFeedback?.(t,'correction',v);setCorrecting('')}}}>
+        <label className="ui-field-label" htmlFor={'fix-'+t.id}>What should the answer have said?</label>
+        <TextArea id={'fix-'+t.id} name="correction" rows={3} maxLength={1500} placeholder="A lead approves it in Memory before chat uses it." autoFocus/>
+        <div className="correction-actions"><Button variant="ghost" size="sm" onClick={()=>setCorrecting('')}>Cancel</Button><Button type="submit" size="sm">Save correction</Button></div>
+       </form>}
+      </div>}
+      {t.id===pending&&<p className="reply-pending" role="status"><span className="dots" aria-hidden><i/><i/><i/></span>Preparing a reply…</p>}
+      {t.failed&&<div className="reply-failed" role="status">The reply didn’t finish. <Button variant="secondary" size="sm" onClick={()=>void draft(t.prompt,t)}>Retry</Button></div>}
      </li>)}
-   </ol>{docError&&<p role="alert" className="workbook-error">{docError}</p>}<div ref={end}/></div></div>}
-   <div className="chat-dock"><div className="chat-column">
-   {empty&&<h1>What can I help with?</h1>}
-   <Composer.Root onSubmit={e=>{e.preventDefault();void draft(prompt.trim())}}>
-    <Composer.Input ref={input} aria-label="Message" placeholder="Ask anything" value={prompt} maxLength={2000} onChange={e=>setPrompt(e.target.value)}
-      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit()}}}/>
-    <Composer.Toolbar>
-     <div className="flex flex-wrap items-center gap-2">
-      {thread.workspace==='moed'&&<label className="context-pill"><span className="sr-only">Chat area</span><select value={thread.area} disabled={!empty} onChange={e=>setArea(e.target.value as Area)}><option value="exam">Exam</option><option value="education">Education</option></select></label>}
-      {thread.workspace==='moev'&&<span className="context-pill">Lesson</span>}
-      <button type="button" className="quiet-button" onClick={onMemory}><Settings2 size={16} aria-hidden/>Guidance</button>
-      <button type="button" className="quiet-button" onClick={onImages}><ImageIcon size={16} aria-hidden/>Create image</button>
-     </div>
-     <Composer.Send disabled={!prompt.trim()||!!pending}/>
-    </Composer.Toolbar>
-   </Composer.Root>
-   {empty&&<div className="suggestions">{suggestions[thread.workspace].map(({label,text,Icon})=><button className="suggestion" key={label} onClick={()=>{setPrompt(text);input.current?.focus()}}><Icon aria-hidden size={15}/>{label}</button>)}</div>}
-   {memoryTitles.length>0&&<details className="context-details"><summary>Context available</summary><p>Approved context: {memoryTitles.join(" · ")}</p></details>}
-   <p className="preview-note">{live?`Replies from ${modelLabel??'a hosted model'}. Figures come from your workbook. Review drafts before sharing.`:'Offline demo replies built from your workbook figures. No AI model is connected.'}</p>
+    </ol>
+    {docError&&<p role="alert" className="ui-alert">{docError}</p>}
+    <div ref={end}/>
    </div></div>
+   <div className="canvas-dock"><div className="column">{composer}</div></div>
+  </>}
  </section>
 }

@@ -1,52 +1,95 @@
-import { useState } from 'react'
-import { Button, Field, Notice, Panel } from '@psape/ui'
-import { demoProgress, pilotRubric, progressRows, progressSummary, rubricScore, type ProgressRow, type RubricLevel } from '@psape/domain'
-import { reviewTotal, scoreLesson, type GuidanceItem, type LessonReview, type ModelProvider } from '@psape/ai'
-import { CsvInput, exportWord, parseCsv, pct } from './workflow-utils'
+import {useMemo,useState,type ReactNode} from 'react'
+import {Alert,Bar,Button,Check,CircleAlert,Download,Input,PencilLine,RotateCcw,Segmented,Sparkles,TextArea} from '@psape/ui'
+import {pilotRubric,rubricScore,type RubricLevel} from '@psape/domain'
+import {scoreLesson,suggestLessonOffline,type GuidanceItem,type ModelProvider} from '@psape/ai'
+import {exportWord} from './workflow-utils'
 
-export function ProgressTracker({rows,setRows}:{rows:ProgressRow[];setRows:(r:ProgressRow[])=>void}) {
-  return <Panel title="EV progression" description="Count progression for each group and for all groups in this import. The real stage definitions still need approval.">
-    <div className="table-scroll"><table><thead><tr><th>Group</th><th>Entered</th><th>Progressed</th><th>Rate</th></tr></thead><tbody>{progressSummary(rows).map((r,i)=><tr key={i}><th scope="row">{r.group}</th><td>{r.entered}</td><td>{r.progressed}</td><td>{pct(r.rate)}</td></tr>)}</tbody></table></div>
-    <CsvInput name="MoEV aggregate progression CSV" sample={demoProgress} onImport={csv=>setRows(parseCsv(csv,progressRows))}/>
-  </Panel>
+type Row={id:string;level?:RubricLevel;evidence:string;reason?:string}
+const levels:{value:'0'|'1'|'2';label:string}[]=[{value:'0',label:'Not shown'},{value:'1',label:'Partly'},{value:'2',label:'Clearly'}]
+const levelName=['Not shown','Partly shown','Clearly shown']
+const sample='The objective today is to explain the parable of the sower and what it means for our own lives. Thandi explained in her own words that the seed on the path is the word that never takes root, and she gave an example from her week. We discussed the questions in pairs and everyone shared one thing they found difficult. Next week we will meet on Tuesday, and each person will practise sharing the story with one friend before then.'
+const normal=(s:string)=>s.toLowerCase().replace(/[“”"']/g,'').replace(/\s+/g,' ').trim()
+const found=(lesson:string,quote:string)=>!!quote.trim()&&normal(lesson).includes(normal(quote))
+
+/** Show the response with each criterion's quote highlighted in that criterion's colour. */
+function Highlighted({text,rows}:{text:string;rows:Row[]}){
+ const spans=rows.flatMap((r,i)=>{const q=r.evidence.trim();if(!q)return [];const at=text.toLowerCase().indexOf(q.toLowerCase());return at<0?[]:[{start:at,end:at+q.length,i}]})
+  .sort((a,b)=>a.start-b.start).filter((s,i,all)=>i===0||s.start>=all[i-1].end)
+ const out:ReactNode[]=[];let at=0
+ spans.forEach((s,k)=>{if(s.start>at)out.push(text.slice(at,s.start));out.push(<mark key={k} data-c={s.i}>{text.slice(s.start,s.end)}</mark>);at=s.end})
+ out.push(text.slice(at))
+ return <p className="lesson-text">{out}</p>
 }
-export function LessonFeedback({model,guidance=[]}:{model?:ModelProvider;guidance?:GuidanceItem[]}) {
-  const [lesson,setLesson]=useState('')
-  const [rows,setRows]=useState<(LessonReview&{reason?:string})[]|null>(null)
-  const [error,setError]=useState('')
-  const [scoring,setScoring]=useState(false)
-  const [suggested,setSuggested]=useState(false)
-  const total=rows&&reviewTotal(rows)
-  const evidenceConfirmed=rows?.every(r=>lesson.toLowerCase().includes(r.evidence.trim().toLowerCase()))
-  const weighted=rows&&total&&evidenceConfirmed?rubricScore(pilotRubric,Object.fromEntries(rows.map(r=>[r.criterion.id,Number(r.score) as RubricLevel]))):null
-  const patch=(i:number,p:Partial<LessonReview>)=>setRows(list=>list?.map((r,j)=>j===i?{...r,...p}:r)??null)
-  const open=()=>{setError('');setSuggested(false);setRows(pilotRubric.map(criterion=>({criterion,evidence:'',score:''})))}
-  const suggest=async()=>{
-    if(!model)return
-    setScoring(true);setError('')
-    try{
-      const result=await scoreLesson({provider:model,lesson,rubric:pilotRubric,guidance})
-      setRows(pilotRubric.map(criterion=>{const c=result.criteria.find(x=>x.id===criterion.id)
-        return {criterion,evidence:c?.evidence??'',score:c?.evidenceFound?String(c.level) as LessonReview['score']:'',reason:c?.reason}}))
-      setSuggested(true)
-    }catch{setError('The AI couldn’t suggest scores just now. You can still score it yourself.')}
-    finally{setScoring(false)}
-  }
-  return <Panel title="BB lesson feedback" description="Sample checklist, not the official BB rubric. The AI can suggest a level and a quote for each item; a reviewer confirms every score.">
-    <Field label="Synthetic lesson response"><textarea value={lesson} rows={5} onChange={e=>{setLesson(e.target.value);setRows(null);setError('');setSuggested(false)}}/></Field>
-    <div className="actions">
-      <Button disabled={!lesson.trim()} onClick={open}>Open review checklist</Button>
-      <Button className="secondary" disabled={!lesson.trim()||!model?.live||scoring} onClick={()=>void suggest()}>{scoring?'Scoring…':'Suggest scores with AI'}</Button>
+
+export function LessonFeedback({model,guidance=[],header}:{model?:ModelProvider;guidance?:GuidanceItem[];header:(actions:ReactNode)=>ReactNode}) {
+ const [lesson,setLesson]=useState('')
+ const [editing,setEditing]=useState(true)
+ const [rows,setRows]=useState<Row[]>(()=>pilotRubric.map(c=>({id:c.id,evidence:''})))
+ const [scoring,setScoring]=useState(false)
+ const [notice,setNotice]=useState('')
+ const [error,setError]=useState('')
+ const patch=(id:string,p:Partial<Row>)=>setRows(list=>list.map(r=>r.id===id?{...r,...p}:r))
+ const ready=rows.every(r=>r.level!==undefined&&(r.level===0||found(lesson,r.evidence)))
+ const score=ready?rubricScore(pilotRubric,Object.fromEntries(rows.map(r=>[r.id,r.level]))):null
+ const done=rows.filter(r=>r.level!==undefined).length
+ const words=useMemo(()=>lesson.trim()?lesson.trim().split(/\s+/).length:0,[lesson])
+ const reset=()=>{setLesson('');setEditing(true);setRows(pilotRubric.map(c=>({id:c.id,evidence:''})));setNotice('');setError('')}
+ const suggest=async()=>{
+  setScoring(true);setError('');setNotice('')
+  try{
+   const result=model?.live?await scoreLesson({provider:model,lesson,rubric:pilotRubric,guidance}):suggestLessonOffline(lesson,pilotRubric)
+   setRows(pilotRubric.map(c=>{const r=result.criteria.find(x=>x.id===c.id);return {id:c.id,level:r?.evidenceFound?r.level:r?.level===0?0:undefined,evidence:r?.evidence??'',reason:r?.reason}}))
+   setEditing(false)
+   setNotice('Suggestions are filled in. Check each level and quote before you export.')
+  }catch{setError('Scores couldn’t be suggested just now. You can still score each item yourself.')}
+  finally{setScoring(false)}
+ }
+ const exportReview=()=>{
+  const body=['DRAFT · Requires lead review','Review score: '+(score??'—')+' / 100','',
+   ...pilotRubric.flatMap((c,i)=>{const r=rows[i];return [c.label+' ('+c.weight+'%)','Level: '+(r.level===undefined?'Not scored':levelName[r.level]),'Quote: '+(r.evidence||'None'),'']}),
+   'Lesson response',lesson].join('\n')
+  void exportWord('BB lesson feedback',body).catch(()=>setError('The feedback couldn’t be downloaded. Try again.'))
+ }
+ return <section className="work" aria-label="BB feedback">
+  {header(<>
+   {lesson&&<Button variant="ghost" onClick={reset}><RotateCcw size={15} aria-hidden/>New review</Button>}
+   <Button variant="secondary" disabled={score===null} title={score===null?'Score every item to export':undefined} onClick={exportReview}><Download size={15} aria-hidden/>Export</Button>
+  </>)}
+  <div className="work-body review">
+   <div className="ui-card review-source">
+    <div className="card-head">
+     <h2>Lesson response</h2>
+     <span className="card-meta">{words} {words===1?'word':'words'}</span>
+     {!editing&&<Button variant="ghost" size="sm" onClick={()=>setEditing(true)}><PencilLine size={14} aria-hidden/>Edit</Button>}
     </div>
-    {!model?.live&&<p className="ai-suggestion">Connect an AI model to get suggested scores. You can score it yourself in the meantime.</p>}
-    {suggested&&<Notice>AI suggestions filled in. Check each quote and level before you use the score. Quotes not found in the response were left blank.</Notice>}
-    {rows?.map((r,i)=><section className="metric stack" key={r.criterion.id}><h3>{r.criterion.label}</h3><p>{r.criterion.guidance}</p>
-      {r.reason&&<p className="ai-suggestion">AI note: {r.reason}</p>}
-      <Field label={r.criterion.label+' excerpt'}><input value={r.evidence} onChange={e=>patch(i,{evidence:e.target.value})}/></Field>
-      <Field label={r.criterion.label+' score'}><select value={r.score} onChange={e=>patch(i,{score:e.target.value as LessonReview['score']})}><option value="">Choose score</option><option value="0">0 · Not shown</option><option value="1">1 · Partial</option><option value="2">2 · Clear</option></select></Field>
-    </section>)}
-    {rows&&<Notice>{weighted!==null?`Draft review score: ${weighted} / 100`:'A score needs an excerpt from the response and a rating for each item.'}</Notice>}
-    {rows&&weighted!==null&&<Button onClick={()=>void exportWord('MoEV lesson feedback draft',`DRAFT · ${weighted}/100 · Requires reviewer sign-off\n`+rows.map(r=>r.criterion.label+': '+r.score+'/2 · "'+r.evidence+'"'+(r.reason?' · '+r.reason:'')).join('\n')).catch(()=>setError('Could not export the document. Please try again.'))}>Download Word draft</Button>}
-    {error&&<Notice>{error}</Notice>}
-  </Panel>
+    {editing?<TextArea aria-label="Lesson response" className="lesson-input" value={lesson} placeholder="Paste a de-identified lesson response to review." onChange={e=>setLesson(e.target.value)}/>
+     :<Highlighted text={lesson} rows={rows}/>}
+    {editing&&!lesson&&<div className="card-foot"><Button variant="ghost" size="sm" onClick={()=>setLesson(sample)}>Use a sample response</Button></div>}
+   </div>
+   <div className="review-side">
+    <div className="ui-card score-card">
+     <div className="score-figure"><span className="score-value">{score??'—'}</span><span className="score-of">/ 100</span></div>
+     <Bar value={score} label="Review score"/>
+     <p className="score-note">{score!==null?'Every item is scored and backed by a quote.':done+' of '+rows.length+' items scored'}</p>
+     <Button onClick={()=>void suggest()} disabled={!lesson.trim()||scoring}><Sparkles size={15} aria-hidden/>{scoring?'Suggesting…':'Suggest scores'}</Button>
+    </div>
+    {notice&&<p role="status" className="review-notice"><Check size={15} aria-hidden/>{notice}</p>}
+    {error&&<Alert>{error}</Alert>}
+    <ol className="criteria" aria-label="Checklist">
+     {pilotRubric.map((c,i)=>{const r=rows[i];const quoteOk=found(lesson,r.evidence);return <li key={c.id} className="ui-card criterion" data-c={i}>
+      <div className="criterion-head"><span className="criterion-dot" aria-hidden/><h3>{c.label}</h3><span className="ui-badge">{c.weight}%</span></div>
+      <p className="criterion-guide">{c.guidance}</p>
+      <Segmented label={c.label+' level'} value={r.level===undefined?undefined:String(r.level) as '0'|'1'|'2'} options={levels} onChange={v=>patch(c.id,{level:Number(v) as RubricLevel})}/>
+      {r.level!==0&&<label className="ui-field">
+       <span className="ui-field-label">Quote from the response</span>
+       <Input aria-label={c.label+' excerpt'} value={r.evidence} placeholder="Copy the words that show this" onChange={e=>patch(c.id,{evidence:e.target.value})}/>
+       {r.evidence.trim()?<span className="quote-check" data-ok={quoteOk}>{quoteOk?<Check size={13} aria-hidden/>:<CircleAlert size={13} aria-hidden/>}{quoteOk?'Found in the response':'These words aren’t in the response'}</span>
+        :r.level!==undefined&&<span className="quote-check" data-ok="false"><CircleAlert size={13} aria-hidden/>Add a quote to back this level</span>}
+      </label>}
+      {r.reason&&<p className="criterion-reason">{r.reason}</p>}
+     </li>})}
+    </ol>
+   </div>
+  </div>
+ </section>
 }
