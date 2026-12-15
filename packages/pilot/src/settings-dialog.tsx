@@ -1,11 +1,12 @@
 import type {ReactNode,RefObject} from 'react'
 import {Dialog,Settings2,UserRound,X} from '@psape/ui'
+import type {ModelProvider} from '@psape/ai'
 import type {ShellProfile} from './navigation'
 
 export type SettingsSection='account'|'memory'
 
-export function SettingsDialog({section,profile,onSection,onClose,trigger,children}:{
- section:SettingsSection|null;profile?:ShellProfile;onSection:(section:SettingsSection)=>void;
+export function SettingsDialog({section,profile,model,onSection,onClose,trigger,children}:{
+ section:SettingsSection|null;profile?:ShellProfile;model?:ModelProvider;onSection:(section:SettingsSection)=>void;
  onClose:()=>void;trigger:RefObject<HTMLElement|null>;children:ReactNode;
 }){
  return <Dialog.Root open={section!==null} onOpenChange={open=>{if(!open)onClose()}}>
@@ -25,6 +26,7 @@ export function SettingsDialog({section,profile,onSection,onClose,trigger,childr
         <div><dt>Profile</dt><dd>{profile?.name??'Local preview'}</dd></div>
         <div><dt>Sign-in</dt><dd>{profile?'Profile supplied by the app':'Not connected'}</dd></div>
         <div><dt>Chat history</dt><dd>Saved on this browser</dd></div>
+        <div><dt>AI model</dt><dd>{model?.live?model.label:'Offline demo (no model connected)'}</dd></div>
        </dl>
       </section>}
      </div>

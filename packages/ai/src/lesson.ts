@@ -1,0 +1,36 @@
+import {pilotRubric,rubricScore,type RubricCriterion,type RubricLevel} from '@psape/domain'
+import {completeJson} from './harness'
+import {clip} from './tokens'
+import type {GuidanceItem} from './context'
+import type {ModelProvider,Usage} from './types'
+
+export type CriterionReview={id:string;level:RubricLevel;evidence:string;reason:string;evidenceFound:boolean}
+export type LessonScore={criteria:CriterionReview[];score:number|null;usage?:Usage;needsReview:true}
+
+const normal=(s:string)=>s.toLowerCase().replace(/[“”"']/g,'').replace(/\s+/g,' ').trim()
+/**
+ * Score a BB lesson response against the rubric. The model only chooses a level for each criterion
+ * and quotes the response; the code checks each quote really appears in the response, drops the
+ * level when it doesn't, and does the weighted arithmetic. A reviewer always confirms the result.
+ */
+export async function scoreLesson({provider,lesson,rubric=pilotRubric,guidance=[],signal}:{provider:ModelProvider;lesson:string;rubric?:RubricCriterion[];guidance?:GuidanceItem[];signal?:AbortSignal}):Promise<LessonScore>{
+  const examples=guidance.filter(g=>g.kind!=='Instruction').slice(0,3).map(g=>`${g.kind} "${g.title}": ${clip(g.body,250)}`).join('\n')
+  const instructions=guidance.filter(g=>g.kind==='Instruction').slice(0,4).map(g=>'- '+clip(g.body,150)).join('\n')
+  const system=['You score a BB lesson response against a checklist. For each criterion pick a level: 0 = not shown, 1 = partly shown, 2 = clearly shown.',
+    'Quote the exact words from the response that support the level (copy them character for character, under 25 words). Use an empty quote and level 0 if nothing supports it.',
+    'Give a one-sentence reason. Reply with JSON only: {"criteria":[{"id":"...","level":0,"evidence":"...","reason":"..."}]}',
+    instructions&&'Ministry instructions:\n'+instructions,examples&&'Approved examples and rubric notes:\n'+examples].filter(Boolean).join('\n\n')
+  const user='Checklist:\n'+rubric.map(c=>`${c.id}: ${c.label}. ${c.guidance}`).join('\n')+'\n\nLesson response:\n"""\n'+clip(lesson,1500)+'\n"""'
+  const {value,usage}=await completeJson(provider,[{role:'system',content:system},{role:'user',content:user}],raw=>{
+    const list=(raw as {criteria?:unknown}).criteria
+    if(!Array.isArray(list))throw Error('Missing "criteria" list.')
+    return rubric.map(c=>{
+      const r=list.find(x=>x&&typeof x==='object'&&(x as {id?:unknown}).id===c.id) as {level?:unknown;evidence?:unknown;reason?:unknown}|undefined
+      const level=r&&[0,1,2].includes(Number(r.level))?Number(r.level) as RubricLevel:0
+      const evidence=typeof r?.evidence==='string'?r.evidence.trim():''
+      const evidenceFound=!!evidence&&normal(lesson).includes(normal(evidence))
+      return {id:c.id,level:evidenceFound||level===0?level:0,evidence:evidenceFound?evidence:'',reason:typeof r?.reason==='string'?clip(r.reason,60):'',evidenceFound}
+    })
+  },{signal})
+  return {criteria:value,score:rubricScore(rubric,Object.fromEntries(value.map(c=>[c.id,c.level]))),usage,needsReview:true}
+}

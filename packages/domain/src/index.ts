@@ -49,3 +49,4 @@ export function progressSummary(rows:ProgressRow[]) {
 }
 export const demoExam='week,mode,eligible,participated,graded,scoreTotal\n2026-12-01,in-person,12,9,8,576\n2026-12-01,online,8,5,5,360\n2026-12-08,in-person,12,10,9,702\n2026-12-08,online,8,6,6,444'
 export const demoProgress='group,entered,progressed\nGroup A,12,8\nGroup B,9,3'
+export * from './analysis'

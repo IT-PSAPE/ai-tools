@@ -1,13 +1,13 @@
-import {Component,lazy,Suspense,useEffect,useRef,useState,type ReactNode} from 'react'
+import {Component,lazy,Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import type {Workspace} from '@psape/domain'
-import type {Area} from '@psape/ai'
+import {createAssistant,createLocalProvider,createProxyProvider,proxyStatus,type Area,type ModelProvider} from '@psape/ai'
 import {AppShell,type ShellProfile,type View} from './navigation'
 import {ChatPage} from './chat/chat-page'
-import {loadChats,makeThread,saveChats,type Thread,type Turn} from './chat/conversations'
-import {eligible,loadMemory,storageKey,type MemoryRecord} from './memory/model'
+import {applyThreadAction,loadChats,loadProjects,makeThread,saveChats,saveProjects,type Project,type Thread,type ThreadAction,type Turn} from './chat/conversations'
+import {asGuidance,eligible,feedbackDraft,loadMemory,storageKey,type MemoryRecord} from './memory/model'
 import {loadImagesHistory,saveImagesHistory,type ImageTrial} from './images/history'
 import type { WorkbookSnapshot } from './workbooks/workbook-page'
-import {fixture,type Value} from './workbooks/model'
+import {fixture,ministryData,type Value} from './workbooks/model'
 import {SettingsDialog,type SettingsSection} from './settings-dialog'
 import './styles.css'
 
@@ -27,12 +27,25 @@ class ToolBoundary extends Component<{children:ReactNode},{failed:boolean}>{
  static getDerivedStateFromError(){return {failed:true}}
  render(){return this.state.failed?<div className="panel" role="alert">This tool couldn’t open. You can still return to chat. Reload the preview if it keeps failing.</div>:this.props.children}
 }
-export function App({workspace,profile}:{workspace:Workspace;profile?:ShellProfile}){
+/** Use the hosted model when the app's server has one configured; otherwise the offline demo provider. */
+function useModel(workspace:Workspace,override?:ModelProvider){
+ const [model,setModel]=useState<ModelProvider>(()=>override??createLocalProvider())
+ useEffect(()=>{
+  if(override)return
+  let live=true
+  void proxyStatus().then(s=>{if(live&&s.configured)setModel(createProxyProvider({app:workspace,label:s.model}))})
+  return()=>{live=false}
+ },[workspace,override])
+ return model
+}
+export function App({workspace,profile,model:modelOverride}:{workspace:Workspace;profile?:ShellProfile;model?:ModelProvider}){
  const [view,setView]=useState<View>('chat')
  const [fromChat,setFromChat]=useState(false)
  const [desktopOpen,setDesktopOpen]=useState(true)
  const [mobileOpen,setMobileOpen]=useState(false)
  const [threads,setThreads]=useState<Thread[]>(()=>[makeThread(workspace),...loadChats(workspace)])
+ const [projects,setProjects]=useState<Project[]>(()=>loadProjects(workspace))
+ const model=useModel(workspace,modelOverride)
  const [historySaved,setHistorySaved]=useState(true)
  const [settings,setSettings]=useState<SettingsSection|null>(null)
  const settingsTrigger=useRef<HTMLElement|null>(null)
@@ -56,8 +69,12 @@ export function App({workspace,profile}:{workspace:Workspace;profile?:ShellProfi
  const workbook=useRef<WorkbookSnapshot|undefined>(undefined)
  const [entries,setEntries]=useState<Value[][]>(()=>fixture(workspace))
  const current=threads.find(t=>t.id===selected)??threads[0]
+ const latest=useRef({entries,memory:[] as MemoryRecord[]})
+ const assistant=useMemo(()=>createAssistant({model,
+  data:()=>ministryData(workspace,latest.current.entries),
+  guidance:a=>asGuidance(latest.current.memory.filter(r=>r.scope===a&&r.state==='active'))}),[model,workspace])
  const update=(id:string,fn:(t:Thread)=>Thread)=>setThreads(ts=>ts.map(t=>t.id===id?fn(t):t))
- const finish=(threadId:string,id:string,result:Pick<Turn,'response'|'failed'>)=>update(threadId,t=>({...t,turns:t.turns.map(u=>u.id===id?{...u,...result}:u)}))
+ const finish=(threadId:string,id:string,result:Partial<Turn>)=>update(threadId,t=>({...t,turns:t.turns.map(u=>u.id===id?{...u,...result}:u)}))
  const selectChat=(id:string)=>{setSelected(id);setView('chat');setMobileOpen(false)}
  const addChat=()=>{
    if(!current.turns.length){selectChat(current.id);return}
@@ -73,20 +90,36 @@ export function App({workspace,profile}:{workspace:Workspace;profile?:ShellProfi
    setSettings(section)
  }
  const returnToConversation=fromChat?()=>selectChat(current.id):undefined
+ latest.current={entries,memory}
  const approved=eligible(memory,current.area)
+ const threadAction=(id:string,action:ThreadAction)=>{
+  setThreads(ts=>{const next=applyThreadAction(ts,id,action);return next.length?next:[makeThread(workspace)]})
+  if(action.type==='delete'&&id===current.id){setSelected('');setView('chat')}
+ }
+ const addProject=(name:string)=>{
+  const project={id:crypto.randomUUID(),name:name.trim().slice(0,60)}
+  setProjects(ps=>{const next=[...ps,project];saveProjects(workspace,next);return next})
+  return project.id
+ }
  const area=(value:Area)=>update(current.id,t=>({...t,area:value}))
  const persist=(value:MemoryRecord[])=>{setMemory(value);try{localStorage.setItem(storageKey(workspace),JSON.stringify(value));setSaved(true)}catch{setSaved(false)}}
- return <><AppShell nav={{workspace,view,threads:threads.filter(t=>t.turns.length),activeId:current.id,newChat:addChat,changeView,selectChat,warm,profile,historySaved,settingsOpen:settings!==null,openSettings:()=>openSettings('account')}}
+ const feedback=(turn:Turn,kind:'example'|'correction',correction?:string)=>{
+  if(!turn.response)return
+  persist([feedbackDraft(current.area,turn.prompt,turn.response,correction),...memory])
+  finish(current.id,turn.id,{saved:kind})
+ }
+ return <><AppShell nav={{workspace,view,threads:threads.filter(t=>t.turns.length),activeId:current.id,newChat:addChat,changeView,selectChat,warm,profile,historySaved,settingsOpen:settings!==null,openSettings:()=>openSettings('account'),projects,onThread:threadAction,addProject}}
  open={desktopOpen} changeOpen={()=>setDesktopOpen(v=>!v)} mobileOpen={mobileOpen} changeMobile={setMobileOpen}>
   {controls=>view==='tracking'?<ToolBoundary><Suspense fallback={<div className="workbook-command">{controls}<p role="status">Opening workbook…</p></div>}><Book workspace={workspace} entryRows={entries} onApply={setEntries} snapshot={workbook} navigationControls={controls}/></Suspense></ToolBoundary>:view==='chat'?<ChatPage key={current.id} thread={current} setArea={area}
    guidance={approved.map(r=>r.kind+': '+r.title+'\n'+r.body).join('\n\n')} memoryTitles={approved.map(r=>r.title)}
+   provider={assistant} live={model.live} modelLabel={model.label} timeoutMs={model.live?60000:8000} onFeedback={feedback}
    onMemory={()=>openSettings('memory')} onImages={()=>changeView('images',true)} onTurn={u=>update(current.id,t=>({...t,turns:[...t.turns,u]}))} onFinish={(id,value)=>finish(current.id,id,value)}/>:
   view==='images'?<ToolBoundary><Suspense fallback={<p className="book-loading" role="status">Opening Images…</p>}><Images images={images} onAdd={startImage} historySaved={imageHistorySaved} onBack={returnToConversation}/></Suspense></ToolBoundary>:
   <div className="tool-view stack"><ToolBoundary key={view}><Suspense fallback={<div className="panel" role="status">Opening {view}…</div>}>
-   {view==='feedback'&&workspace==='moev'?<Feedback/>:view==='education'&&workspace==='moed'?<Education/>:null}
+   {view==='feedback'&&workspace==='moev'?<Feedback model={model} guidance={asGuidance(memory.filter(r=>r.scope==='lesson'&&r.state==='active'))}/>:view==='education'&&workspace==='moed'?<Education/>:null}
   </Suspense></ToolBoundary></div>}
  </AppShell>
- <SettingsDialog section={settings} profile={profile} onSection={setSettings} onClose={()=>setSettings(null)} trigger={settingsTrigger}>
+ <SettingsDialog section={settings} profile={profile} model={model} onSection={setSettings} onClose={()=>setSettings(null)} trigger={settingsTrigger}>
   <ToolBoundary><Suspense fallback={<p role="status">Opening Memory…</p>}>
    <Memory workspace={workspace} records={memory} onChange={persist} saved={saved} fromArea={current.area}/>
   </Suspense></ToolBoundary>

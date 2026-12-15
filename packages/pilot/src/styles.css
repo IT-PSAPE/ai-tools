@@ -209,3 +209,24 @@
 @media(max-width:640px){.image-skeleton{height:160px}.image-style-panel{left:0}.image-create{padding-inline:8px;min-height:34px}.image-composer-actions{align-items:end}}
 @media(max-width:640px){.image-composer{position:relative}.image-style{position:static}.image-style-panel{left:0;right:0;width:auto}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+/* Chat management */
+.side-section[aria-label="Pinned chats"],.side-section[aria-label="Projects"]{flex:none;min-height:auto;overflow:visible}
+.side-heading{display:flex;align-items:center;justify-content:space-between;padding-right:4px}.side-heading .icon-button{width:28px;height:28px}
+.thread-row{position:relative;display:flex;align-items:center}.thread-row .thread-link{padding-right:34px}
+.thread-more{position:absolute;right:3px;width:28px;height:28px;opacity:0}.thread-row:hover .thread-more,.thread-row:focus-within .thread-more,.thread-more[data-popup-open]{opacity:1}
+@media (hover:none){.thread-more{opacity:1}}
+.thread-pin{flex:none;color:#777}
+.side-rename{padding:3px 4px}.side-rename input{width:100%;border:1px solid #bbb;border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
+.side-project summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:14px;font-weight:550;padding:7px 9px;border-radius:9px}.side-project summary:hover{background:#eee}
+.side-project summary small{color:#888;font-weight:400}.side-project .thread-row{padding-left:10px}
+.side-archive-toggle{margin:6px 8px;font-size:12px}.menu-danger{color:#b3261e}
+.menu-item[data-disabled]{opacity:.45;cursor:default}
+/* Assistant transparency: tool steps, memory used, documents and feedback */
+.tool-steps{margin:0 0 6px;font-size:13px;color:#555}.tool-steps summary{cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;background:#f2f2f2}
+.tool-steps ul{margin:6px 0 0;padding-left:20px}.tool-steps li[data-ok=false]{color:#b3261e}
+.reply-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font-size:12px;color:#666}
+.reply-meta .quiet-button{font-size:12px;padding:4px 8px;min-height:28px}
+.doc-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #ddd;border-radius:10px;padding:8px 10px;background:#fff;cursor:pointer;font-size:14px;margin-top:8px}
+.correction{display:grid;gap:6px;margin-top:8px}.correction textarea{width:100%;border:1px solid #ccc;border-radius:10px;padding:8px;font:inherit;font-size:14px}
+.assistant-message{white-space:pre-wrap}
+.ai-suggestion{font-size:13px;color:#555;margin:0}

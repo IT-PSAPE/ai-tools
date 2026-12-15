@@ -10,5 +10,8 @@
     "@psape/pilot": "*",
     "react": "^19",
     "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@psape/server": "*"
   }
 }

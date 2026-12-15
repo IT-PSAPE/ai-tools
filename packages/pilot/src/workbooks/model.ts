@@ -1,4 +1,5 @@
-import { demoExam,demoProgress,examRows,examSummary,progressRows,progressSummary,type Workspace } from '@psape/domain'
+import { demoEducation,demoExam,demoFunnel,demoProgress,demoReasons,educationRows,examRows,examSummary,funnelRows,progressRows,progressSummary,reasonRows,type Workspace } from '@psape/domain'
+import type { MinistryData } from '@psape/ai'
 
 export type Value=number|string|{formula:string;result?:number|string}
 export type InputSheet={name:string; rows:Value[][]}
@@ -26,4 +27,23 @@ export function validated(app:Workspace,entries:Value[][]){
  if(entries.some(row=>row.some(v=>typeof v==='object'))) throw Error('Use values in the Entries tab. Keep formulas in Summary.')
  const rows=entries.map(cells=>Object.fromEntries(columns(app).map((k,i)=>[k,String(cells[i]??'')])))
  return app==='moed'?{kind:'exam' as const,rows:examSummary(examRows(rows))}:{kind:'progress' as const,rows:progressSummary(progressRows(rows))}
+}
+
+const sample=(text:string)=>{const [head,...lines]=text.split('\n');const keys=head.split(',');return lines.map(l=>Object.fromEntries(l.split(',').map((v,i)=>[keys[i],v.trim()])))}
+const safe=<T,>(fn:()=>T)=>{try{return fn()}catch{return undefined}}
+/**
+ * What the AI tools can read. Exam and progression figures come from the workbook the user edits;
+ * reasons, funnel stages and education figures are synthetic samples until those sources are agreed.
+ */
+export function ministryData(app:Workspace,entries:Value[][]):MinistryData{
+ const rows=entries.map(cells=>Object.fromEntries(columns(app).map((k,i)=>[k,String(cells[i]??'')])))
+ const source='workbook (synthetic pilot rows)',demo='synthetic sample, not real data'
+ return app==='moed'?{
+  exam:safe(()=>({rows:examRows(rows),source})),
+  education:{rows:educationRows(sample(demoEducation)),source:demo},
+ }:{
+  progress:safe(()=>({rows:progressRows(rows),source})),
+  funnel:{rows:funnelRows(sample(demoFunnel)),source:demo},
+  reasons:{rows:reasonRows(sample(demoReasons)),source:demo},
+ }
 }
