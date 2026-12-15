@@ -26,19 +26,51 @@ export function pickTool(text:string,tools:ToolSpec[]):ToolSpec|undefined{
   return best&&best.score>0?best.t:undefined
 }
 const levelName=['not shown','partly shown','clearly shown']
+const pct=(v:number|null|undefined)=>v==null?'no figure':Math.round(v*10)/10+'%'
 function describe(name:string,raw:string):string{
   let data:Record<string,unknown>
   try{data=JSON.parse(raw)}catch{return raw}
   if(data.available===false&&typeof data.note==='string')return '- '+data.note
   const obs=data.observations
-  if(Array.isArray(obs)&&obs.length)return obs.map(o=>'- '+o).join('\n')
+  if(Array.isArray(obs)&&obs.length)return [...obs.map(o=>'- '+o),...(name==='exam_comparison'?examNext(data):[])].join('\n')
   if(name==='loss_reasons'&&Array.isArray(data.byReason))return (data.byReason as {label:string;count:number;share:number}[]).slice(0,3).map(r=>`- ${r.label}: ${r.count} (${r.share}%)`).join('\n')
   if(name==='lesson_checklist'){
     const crit=data.criteria as {label:string;level:number;quote:string}[]|undefined
     if(crit)return crit.map(c=>`- **${c.label}:** ${levelName[c.level]}${c.quote?` (“${c.quote}”)`:''}`).join('\n')+(data.suggestedScore!=null?`\n\nSuggested score: ${data.suggestedScore} out of 100.`:'')
     return (data.checklist as {label:string;weight:number;lookFor:string}[]).map(c=>`- **${c.label}** (${c.weight}%): ${c.lookFor}`).join('\n')
   }
-  return '- '+raw.slice(0,400)
+  if(name==='progression_summary'){
+    const rows=(data.progression as {rows?:{group:string;entered:number;progressed:number;rate:number|null}[]}|undefined)?.rows??[]
+    if(!rows.length)return '- No progression figures have been entered yet.'
+    const all=rows.find(r=>r.group==='All imported groups'),groups=rows.filter(r=>r!==all)
+    const lines=groups.map(r=>`- ${r.group}: ${r.progressed} of ${r.entered} progressed (${pct(r.rate)}).`)
+    if(all)lines.push(`- All groups: ${all.progressed} of ${all.entered} progressed (${pct(all.rate)}).`)
+    const ranked=groups.filter(r=>r.rate!==null).sort((a,b)=>a.rate!-b.rate!)
+    if(ranked.length>1&&ranked[0].rate!==ranked.at(-1)!.rate)lines.push(`- Next: ask the ${ranked[0].group} leader what is holding people back, since it has the lowest rate.`)
+    return lines.join('\n')
+  }
+  if(name==='education_summary'){
+    const weeks=(data.weeks as {week:string;attendance:number|null;submission:number|null;cohorts:{cohort:string;attendance:number|null;submission:number|null}[]}[]|undefined)??[]
+    const now=weeks.at(-1)
+    if(!now)return '- No attendance or assignment figures have been entered yet.'
+    const moved=(v:unknown)=>typeof v==='number'?(v===0?', unchanged from the week before':`, ${v>0?'up':'down'} ${Math.abs(v).toFixed(1)} points on the week before`):''
+    const lines=[`- Week of ${now.week}: attendance ${pct(now.attendance)}${moved(data.attendanceChange)}.`,`- Assignments submitted: ${pct(now.submission)}${moved(data.submissionChange)}.`]
+    const low=[...now.cohorts].filter(c=>c.attendance!==null).sort((a,b)=>a.attendance!-b.attendance!)[0]
+    if(low&&now.cohorts.length>1)lines.push(`- ${low.cohort} had the lowest attendance (${pct(low.attendance)}). Next: check in with that class's teacher.`)
+    return lines.join('\n')
+  }
+  if(name==='exam_comparison')return '- The exam figures couldn’t be read. Check the workbook entries.'
+  // Any other result is summarised in words, never shown as raw data.
+  return '- The figures were checked, but there was nothing to summarise.'
+}
+/** One next step from the exam figures: the weaker mode first, then the score, then a missing mode. */
+function examNext(data:Record<string,unknown>):string[]{
+  const modes=(data.modes as {mode:string;rate:number|null;average:number|null}[]|undefined)??[]
+  const [a,b]=modes,name=(m:string)=>m==='online'?'online':'in-person'
+  if(data.complete===false)return ['- Next: enter both participation modes for the latest two weeks so they can be compared.']
+  if(a?.rate!=null&&b?.rate!=null&&Math.abs(a.rate-b.rate)>=5){const lag=a.rate<b.rate?a:b;return [`- Next: follow up with ${name(lag.mode)} learners who didn’t take part this week.`]}
+  if(typeof data.averageChange==='number'&&data.averageChange<0)return ['- Next: go over the questions most learners missed before the next exam.']
+  return ['- Next: keep the same approach and check the figures again next week.']
 }
 const lessonFrom=(q:string)=>{const i=q.indexOf('\n\n');return i>=0?q.slice(i+2).trim():''}
 const close='Check this with your ministry lead before you share it.'

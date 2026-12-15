@@ -79,7 +79,7 @@ it('derives linked formulas and validated analysis from the same inputs',()=>{
  expect(edited.kind==='exam'&&edited.rows[1].total.rate).toBe(85)
  expect(()=>validated('moed',[['2026-12-15','online',5,6,2,100]])).toThrow()
  // A formula typed in an entry cell points at its row and column.
- expect(()=>validated('moev',[['Youth',{formula:'1+1'},1]])).toThrow(expect.objectContaining({row:1,field:'entered',message:expect.stringMatching(/Entered instead of a formula/)}))
+ expect(()=>validated('moev',[['Youth',{formula:'1+1'},1]])).toThrow(expect.objectContaining({row:1,field:'entered',message:expect.stringMatching(/formula in Entered/)}))
 })
 it('scores a BB lesson offline, highlights the quotes and unlocks export only when every item is backed',async()=>{
  const user=userEvent.setup()
@@ -252,7 +252,12 @@ it('edits the workbook in table view and holds export back while an entry is wro
  const before=screen.getAllByRole('textbox',{name:/, row/}).length
  await user.click(screen.getByRole('button',{name:'Add row'}))
  expect(screen.getAllByRole('textbox',{name:/, row/}).length).toBeGreaterThan(before)
- expect(screen.getByText('Empty rows are left out until you fill them in.')).toBeTruthy()
+ expect(screen.getByText('Rows are counted once every column has a value.')).toBeTruthy()
+ expect(screen.queryByText(/^Row \d+:/)).toBeNull()
+ // A half-typed row waits quietly too, and a decimal can be typed one key at a time.
+ const last=screen.getAllByRole('textbox',{name:/^Total score, row \d+$/}).at(-1) as HTMLInputElement
+ fireEvent.change(last,{target:{value:'57.'}})
+ expect(last.value).toBe('57.')
  expect(screen.queryByText(/^Row \d+:/)).toBeNull()
 })
 
@@ -272,39 +277,37 @@ it('asks before closing Settings with unsaved memory edits',async()=>{
  await waitFor(()=>expect(screen.queryByRole('heading',{name:'Settings'})).toBeNull())
 })
 
-it('edits education rows in a table, explains a wrong row and can undo the save',async()=>{
+it('edits education rows in place, explains a wrong row and keeps the last valid summary',async()=>{
  const user=userEvent.setup()
  render(<App workspace="moed"/>)
  await user.click(screen.getByRole('button',{name:'Education'}))
- await user.click(await screen.findByRole('button',{name:'Edit data'}))
+ await user.click(await screen.findByRole('radio',{name:'Rows'}))
  const attended=screen.getByRole('textbox',{name:'Attended, row 1'}) as HTMLInputElement
- const before=attended.value
  fireEvent.change(attended,{target:{value:'999'}})
- await user.click(screen.getByRole('button',{name:'Save changes'}))
  expect(await screen.findByText(/^Row 1: Attended can’t be more than Expected/)).toBeTruthy()
  expect(attended.getAttribute('aria-invalid')).toBe('true')
- fireEvent.change(attended,{target:{value:'1'}})
- await user.click(screen.getByRole('button',{name:'Save changes'}))
- expect(await screen.findByText('Saved your changes.')).toBeTruthy()
- await user.click(screen.getByRole('button',{name:'Undo'}))
- await user.click(screen.getByRole('button',{name:'Edit data'}))
- expect((screen.getByRole('textbox',{name:'Attended, row 1'}) as HTMLInputElement).value).toBe(before)
+ expect(screen.getByRole('button',{name:'Export report'}).hasAttribute('disabled')).toBe(true)
+ // The summary keeps the last valid rows and offers the way back to the problem.
+ await user.click(screen.getByRole('radio',{name:'Summary'}))
+ await user.click(screen.getByRole('button',{name:'Fix the rows'}))
+ fireEvent.change(screen.getByRole('textbox',{name:'Attended, row 1'}),{target:{value:'1'}})
+ await waitFor(()=>expect(screen.queryByText(/^Row 1:/)).toBeNull())
+ await user.click(screen.getByRole('radio',{name:'Summary'}))
+ expect(screen.getByRole('button',{name:'Export report'}).hasAttribute('disabled')).toBe(false)
 })
 
-it('keeps education edits while another page is open and asks before Cancel drops them',async()=>{
+it('keeps half-typed education rows while another page is open',async()=>{
  const user=userEvent.setup()
  render(<App workspace="moed"/>)
  await user.click(screen.getByRole('button',{name:'Education'}))
- await user.click(await screen.findByRole('button',{name:'Edit data'}))
- fireEvent.change(screen.getByRole('textbox',{name:'Attended, row 1'}),{target:{value:'3'}})
+ await user.click(await screen.findByRole('radio',{name:'Rows'}))
+ await user.click(screen.getByRole('button',{name:'Add row'}))
+ const rows=screen.getAllByRole('textbox',{name:/^Class, row \d+$/})
+ fireEvent.change(rows.at(-1)!,{target:{value:'Class New'}})
+ expect(screen.queryByText(/^Row \d+:/)).toBeNull()
  await user.click(screen.getByRole('button',{name:'Exam workbook'}))
  await user.click(screen.getByRole('button',{name:'Education'}))
- expect(((await screen.findByRole('textbox',{name:'Attended, row 1'})) as HTMLInputElement).value).toBe('3')
- await user.click(screen.getByRole('button',{name:'Cancel'}))
- expect(await screen.findByText('Discard your changes?')).toBeTruthy()
- await user.click(screen.getByRole('button',{name:'Discard changes'}))
- await waitFor(()=>expect(screen.queryByRole('textbox',{name:'Attended, row 1'})).toBeNull())
- expect(screen.getByRole('button',{name:'Edit data'})).toBeTruthy()
+ expect((await screen.findAllByRole('textbox',{name:/^Class, row \d+$/})).map(i=>(i as HTMLInputElement).value)).toContain('Class New')
 })
 
 it('drops the table draft once the rows move to the sheet, so older rows never return',async()=>{

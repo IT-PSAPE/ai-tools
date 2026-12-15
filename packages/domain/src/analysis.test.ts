@@ -10,7 +10,7 @@ describe('exam comparison',()=>{
     expect(c.participationChange).toBe(10)
     expect(c.averageChange).toBe(4.4)
     expect(c.modes.find(m=>m.mode==='online')?.rate).toBe(75)
-    expect(c.observations[0]).toBe('Participation rose from 70.0% to 80.0% (+10.0 pp).')
+    expect(c.observations[0]).toBe('Participation rose from 70.0% to 80.0% (+10.0 pts).')
   })
   it('refuses to compare when a week is missing a mode',()=>{
     const rows=examRows(csv(demoExam)).filter(r=>!(r.week==='2026-12-08'&&r.mode==='online'))

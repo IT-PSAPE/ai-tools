@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react'
-import {Bar,BookOpen,Button,ConfirmDialog,Delta,Download,EmptyState,MessageSquare,PencilLine,Stat,Undo2,Upload} from '@psape/ui'
+import {Bar,BookOpen,Button,Delta,Download,EmptyState,MessageSquare,PencilLine,Segmented,Stat,Undo2,Upload} from '@psape/ui'
 import {EntryTable,blank,type Cell,type EntryColumn,type Problem} from '../entry-table'
 import {demoEducation,educationRows,educationSummary,type EducationRow} from '@psape/domain'
 import {CsvDialog,dateLabel,exportWord,PageAlert,parseCsv,pct} from './workflow-utils'
@@ -15,27 +15,29 @@ const toCells=(rows:EducationRow[]):Cell[][]=>rows.map(r=>fields.map(f=>r[f.key 
 const toCsv=(rows:EducationRow[])=>[head,...rows.map(r=>[r.week,r.cohort,r.expected,r.attended,r.due,r.submitted].join(','))].join('\n')
 
 /** MOED education: attendance and assignment submission for the latest week, compared with the week before. */
-export function Education({rows,setRows,draft:editing,onDraft:setEditing,onAsk,header}:{rows:EducationRow[];setRows:(rows:EducationRow[])=>void;draft:Cell[][]|null;onDraft:(rows:Cell[][]|null)=>void;onAsk:(prompt:string)=>void;header:(actions:ReactNode)=>ReactNode}) {
+export function Education({rows,setRows,draft,onDraft,onAsk,header}:{rows:EducationRow[];setRows:(rows:EducationRow[])=>void;draft:Cell[][]|null;onDraft:(rows:Cell[][]|null)=>void;onAsk:(prompt:string)=>void;header:(actions:ReactNode)=>ReactNode}) {
   const [importing,setImporting]=useState(false)
   const [error,setError]=useState('')
   const [imported,setImported]=useState<{note:string;previous:EducationRow[]}|null>(null)
-  const [leaving,setLeaving]=useState(false)
+  // Rows are edited in place, like the workbook's table: finished rows apply as they're typed.
+  const [view,setView]=useState<'summary'|'rows'>(()=>draft?'rows':'summary')
   const [problem,setProblem]=useState<Problem|null>(null)
-  const startEdit=()=>{setEditing(rows.length?toCells(rows):[fields.map(()=>'')]);setProblem(null)}
-  // Edits live with the app, so they survive opening another page or reloading. Cancel asks before dropping them.
-  const changed=!!editing&&JSON.stringify(editing.filter(r=>!blank(r)).map(r=>r.map(String)))!==JSON.stringify(toCells(rows).map(r=>r.map(String)))
-  const cancel=()=>{if(changed)setLeaving(true);else{setEditing(null);setProblem(null)}}
-  const saveEdit=()=>{
-    if(!editing)return
-    const filled=editing.map((row,i)=>({row,i})).filter(({row})=>!blank(row))
+  const table=draft??(rows.length?toCells(rows):[fields.map(()=>'')])
+  const filling=(row:Cell[])=>!blank(row)&&row.some(v=>v===''||v==null)
+  const edit=(next:Cell[][])=>{
+    const done=next.map((row,i)=>({row,i})).filter(({row})=>!blank(row)&&!filling(row))
     try{
-      if(!filled.length)throw Error('Enter at least one row.')
-      const next=educationRows(filled.map(({row})=>Object.fromEntries(fields.map((f,c)=>[f.key,String(row[c]??'')]))))
-      setImported({note:'Saved your changes.',previous:rows});setRows(next);setEditing(null);setProblem(null)
+      if(!done.length)throw Error('Enter at least one row.')
+      const parsed=educationRows(done.map(({row})=>Object.fromEntries(fields.map((f,c)=>[f.key,String(row[c]??'').trim()]))))
+      if(JSON.stringify(parsed)!==JSON.stringify(rows))setRows(parsed)
+      setProblem(null);setImported(null)
+      // Keep empty or half-typed rows so a reload doesn't drop them.
+      onDraft(next.some(r=>blank(r)||filling(r))?next:null)
     }catch(e){
       const message=e instanceof Error?e.message:'Check the rows.',m=/^Row (\d+):/.exec(message)
-      const row=m?(filled[Number(m[1])-1]?.i??0)+1:undefined
-      setProblem({message:row?message.replace(/^Row \d+:/,'Row '+row+':'):message,row})
+      const row=m?(done[Number(m[1])-1]?.i??0)+1:undefined
+      setProblem(done.length||!next.some(filling)?{message:row?message.replace(/^Row \d+:/,'Row '+row+':'):message,row}:null)
+      onDraft(next)
     }
   }
   const summary=educationSummary(rows)
@@ -53,19 +55,17 @@ export function Education({rows,setRows,draft:editing,onDraft:setEditing,onAsk,h
   }
   return <section className="work" aria-label="Education">
     {header(<>
+      <Segmented label="Education view" value={view} onChange={setView} options={[{value:'summary',label:'Summary'},{value:'rows',label:'Rows'}]}/>
       <Button variant="ghost" aria-label="Ask about this" onClick={()=>onAsk('How are attendance and assignment submission trending, and which class needs attention?')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
-      <Button variant="secondary" aria-label="Edit data" disabled={!!editing} onClick={startEdit}><PencilLine size={15} aria-hidden/><span className="hide-sm">Edit data</span></Button>
-      <Button variant="secondary" aria-label="Import" disabled={!!editing} onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/><span className="hide-sm">Import</span></Button>
-      <Button variant="secondary" aria-label="Export report" disabled={!now} onClick={report}><Download size={15} aria-hidden/><span className="hide-sm">Export report</span></Button>
+      <Button variant="ghost" aria-label="Import" onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/><span className="hide-sm">Import</span></Button>
+      <Button variant="secondary" aria-label="Export report" disabled={!now||!!problem} onClick={report}><Download size={15} aria-hidden/><span className="hide-sm">Export</span></Button>
     </>)}
-    <ConfirmDialog open={leaving} danger title="Discard your changes?" confirm="Discard changes" text="The rows you edited haven’t been saved." onConfirm={()=>{setEditing(null);setProblem(null);setLeaving(false)}} onClose={()=>setLeaving(false)}/>
     {error&&<PageAlert onDismiss={()=>setError('')}>{error}</PageAlert>}
     {imported&&<PageAlert tone="ok" onDismiss={()=>setImported(null)} action={<Button variant="ghost" size="sm" onClick={()=>{setRows(imported.previous);setImported(null)}}><Undo2 size={14} aria-hidden/>Undo</Button>}>{imported.note}</PageAlert>}
-    {problem&&<PageAlert tone="warn"><span id="entry-problem">{problem.message}</span></PageAlert>}
-    {editing?<div className="work-body narrow">
-      <div className="work-intro"><h2>Edit education data</h2><p>One row for each class and week. Changes apply when you save.</p></div>
-      <div className="ui-card edit-card"><EntryTable caption="Education rows" columns={fields} rows={editing} onRows={r=>{setEditing(r);setProblem(null)}} problem={problem??undefined}/></div>
-      <div className="edit-actions"><Button variant="secondary" onClick={cancel}>Cancel</Button><Button onClick={saveEdit}>Save changes</Button></div>
+    {problem&&<PageAlert tone="warn" action={view==='summary'?<Button variant="secondary" size="sm" onClick={()=>setView('rows')}><PencilLine size={14} aria-hidden/>Fix the rows</Button>:undefined}><span id="entry-problem">{problem.message}</span>{view==='summary'?' The summary shows the last valid rows.':''}</PageAlert>}
+    {view==='rows'?<div className="work-body narrow">
+      <div className="work-intro"><h2>Rows</h2><p>One row for each class and week. Finished rows update the summary as you type.</p></div>
+      <div className="ui-card edit-card"><EntryTable caption="Education rows" columns={fields} rows={table} onRows={edit} problem={problem??undefined}/></div>
     </div>:<div className="work-body narrow">
       {now?<>
         <div className="work-intro"><h2>Week of {dateLabel(now.week)}</h2><p>{before?<>Compared with the week of {dateLabel(before.week)}</>:'Import a second week to see the change.'}</p></div>
@@ -89,6 +89,6 @@ export function Education({rows,setRows,draft:editing,onDraft:setEditing,onAsk,h
     </div>}
     <CsvDialog open={importing} title="Import education data" columns={columns} current={toCsv(rows)} sample={sample} template={{name:'education-template.csv',csv:sample}}
       onApply={csv=>{const next=parseCsv(csv,educationRows,headers);const weeks=new Set(next.map(r=>r.week)).size,classes=new Set(next.map(r=>r.cohort.toLowerCase())).size
-        setImported({note:`Imported ${weeks} ${weeks===1?'week':'weeks'} for ${classes} ${classes===1?'class':'classes'}. This replaced the earlier data.`,previous:rows});setRows(next);setError('')}} onClose={()=>setImporting(false)}/>
+        onDraft(null);setProblem(null);setImported({note:`Imported ${weeks} ${weeks===1?'week':'weeks'} for ${classes} ${classes===1?'class':'classes'}. This replaced the earlier data.`,previous:rows});setRows(next);setError('')}} onClose={()=>setImporting(false)}/>
   </section>
 }

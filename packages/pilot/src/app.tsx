@@ -1,7 +1,7 @@
 import {Component,lazy,Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {demoEducation,educationRows,type EducationRow,type Workspace} from '@psape/domain'
 import {createAssistant,createLocalProvider,createProxyProvider,proxyStatus,type Area,type ModelProvider} from '@psape/ai'
-import {Button,CircleAlert,EmptyState} from '@psape/ui'
+import {ArchiveRestore,Badge,Button,CircleAlert,EmptyState} from '@psape/ui'
 import {AppShell,PageHeader,toolLabels,type ProjectAction,type ShellProfile,type View} from './navigation'
 import {ChatPage,stopReplies} from './chat/chat-page'
 import {applyThreadAction,loadChats,loadProjects,makeThread,saveChats,saveProjects,type Project,type Thread,type ThreadAction,type Turn} from './chat/conversations'
@@ -162,11 +162,11 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
  const backToChat=()=>selectChat(current.id)
  const page=(controls:ReactNode)=>{
   const header=(title:string,divider=true)=>(actions?:ReactNode)=><PageHeader controls={controls} title={title} actions={actions} divider={divider}/>
-  if(view==='chat')return <ChatPage key={current.id} thread={current} setArea={area} header={title=><PageHeader controls={controls} title={title}/>}
+  if(view==='chat')return <ChatPage key={current.id} thread={current} setArea={area} header={title=><PageHeader controls={controls} title={title} actions={current.archived?<><Badge>Archived</Badge><Button variant="ghost" aria-label="Restore chat" onClick={()=>threadAction(current.id,{type:'restore'})}><ArchiveRestore size={15} aria-hidden/><span className="hide-sm">Restore</span></Button></>:undefined}/>}
    guidance={approved.map(r=>r.kind+': '+r.title+'\n'+r.body).join('\n\n')} memoryTitles={approved.map(r=>r.title)}
    provider={assistant} live={model.live} modelLabel={model.label} timeoutMs={model.live?60000:8000} onFeedback={feedback} memorySaved={saved}
    initialPrompt={starter?.id===current.id?starter.prompt:''}
-   onMemory={()=>openSettings('memory')} onImages={()=>changeView('images')} onTurn={u=>{setStarter(null);update(current.id,t=>({...t,turns:[...t.turns,u]}))}} onFinish={(id,value)=>finish(current.id,id,value)}/>
+   onMemory={()=>openSettings('memory')} onImages={()=>changeView('images')} onTurn={u=>{setStarter(null);update(current.id,t=>({...t,archived:false,turns:[...t.turns,u]}))}} onFinish={(id,value)=>finish(current.id,id,value)}/>
   const body=view==='images'?<Images workspace={workspace} images={images} onAdd={startImage} onDelete={id=>setImages(list=>list.filter(i=>i.id!==id))} historySaved={imageHistorySaved} header={header(images.length?'Images':'',false)()}/>:
    view==='tracking'?<Book key={bookKey} onReset={resetBook} workspace={workspace} entryRows={entries} onApply={setEntries} draft={bookDraft} onDraft={setBookDraft} snapshot={workbook} header={header(toolTitle('tracking'))} onAsk={p=>askInChat(workspace==='moed'?'exam':'lesson',p)}/>:
    view==='feedback'&&workspace==='moev'?<Feedback model={model} guidance={asGuidance(memory.filter(r=>r.scope==='lesson'&&r.state==='active'))} header={header(toolTitle('feedback'))} review={review} onReview={setReview} onAsk={p=>askInChat('lesson',p)}/>:

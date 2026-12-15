@@ -5,7 +5,7 @@ type WeekSummary=ReturnType<typeof examSummary>[number]
 const round=(n:number|null)=>n===null?null:Math.round(n*10)/10
 const change=(now:number|null,before:number|null)=>now===null||before===null?null:round(now-before)
 const fmt=(n:number|null)=>n===null?'n/a':n.toFixed(1)+'%'
-const signed=(n:number)=>(n>0?'+':'')+n.toFixed(1)+' pp'
+const signed=(n:number)=>(n>0?'+':'')+n.toFixed(1)+' pts'
 const modeName=(m:Mode)=>m==='in-person'?'In-person':'Online'
 
 export type ExamComparison={
@@ -37,7 +37,7 @@ export function examComparison(rows:ExamRow[]):ExamComparison{
   const [person,online]=modes
   if(person.rate!==null&&online.rate!==null&&Math.abs(person.rate-online.rate)>=5){
     const [lead,lag]=person.rate>online.rate?[person,online]:[online,person]
-    observations.push(`${modeName(lag.mode)} participation (${fmt(lag.rate)}) trails ${modeName(lead.mode).toLowerCase()} (${fmt(lead.rate)}) by ${(lead.rate!-lag.rate!).toFixed(1)} pp.`)
+    observations.push(`${modeName(lag.mode)} participation (${fmt(lag.rate)}) trails ${modeName(lead.mode).toLowerCase()} (${fmt(lead.rate)}) by ${(lead.rate!-lag.rate!).toFixed(1)} pts.`)
   }
   if(person.average!==null&&online.average!==null&&Math.abs(person.average-online.average)>=5){
     const [lead,lag]=person.average>online.average?[person,online]:[online,person]

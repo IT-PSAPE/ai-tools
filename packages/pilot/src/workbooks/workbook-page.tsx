@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type ComponentProps,type KeyboardEvent,type MutableRefObject,type ReactNode} from 'react'
 import {Workbook,type WorkbookInstance} from '@fortune-sheet/react'
 import '@fortune-sheet/react/dist/index.css'
-import {Alert,Bar,Button,ChevronDown,ConfirmDialog,Dialog,Download,FileText,IconButton,Menu,MenuItem,MenuPopup,MessageSquare,PanelRight,RotateCcw,Segmented,Stat,X} from '@psape/ui'
+import {Alert,Bar,Button,ChevronDown,ConfirmDialog,Dialog,Download,FileText,IconButton,Menu,MenuItem,MenuPopup,MessageSquare,PanelRight,Redo2,RotateCcw,Segmented,Stat,Undo2,X} from '@psape/ui'
 import {EntryError,readDate,readMode,type Workspace} from '@psape/domain'
 import {columns,headings,label,maxRows,sheets,validated,type Value} from './model'
 import {dateLabel,exportWord,PageAlert,pct} from '../workspaces/workflow-utils'
@@ -34,27 +34,35 @@ function restore(snapshot:Data):Data{
   celldata:sheet.data.flatMap((row,r)=>row?.flatMap((v,c)=>v?[{r,c,v}]:[])??[])
  }:sheet)
 }
-function toRows(app:Workspace,data:Data):Value[][]{
+/** A row with some entry cells filled and some still empty is being typed, so it isn't checked or counted yet. */
+export const partial=(row:Value[])=>!blank(row)&&row.some(v=>v===''||v==null)
+const numericColumn=(app:Workspace,c:number)=>app==='moed'?c>=2:c>=1
+/** Numbers typed as text (a table field keeps "57." while it's being typed) are read as numbers once checked. */
+const normalize=(app:Workspace,row:Value[])=>row.map((v,c)=>numericColumn(app,c)&&typeof v==='string'&&/^\s*\d+(?:\.\d+)?\s*$/.test(v)?Number(v):v)
+const toRows=(app:Workspace,data:Data)=>readSheet(app,data).rows
+/** The Entries rows, with the sheet row each came from so a problem points at the row the person sees. */
+function readSheet(app:Workspace,data:Data):{rows:Value[][];at:number[]}{
  const tab=data.find(s=>s.name==='Entries')
  if(!tab)throw Error('The Entries sheet is missing. Reset to the template to start again.')
  const col=columns(app)
  const grid:Map<number,Map<number,Value>>=new Map()
  const save=(r:number,c:number,cell:{v?:unknown; f?:string}|null|undefined)=>{
    if(!cell||c>=col.length)return
-   const value=cell.f?{formula:cell.f.replace(/^=/,'')}:cell.v
+   // A formula counts by the value it works out to. Only one that gives no value is flagged.
+   const value=cell.f?(typeof cell.v==='number'||typeof cell.v==='string'&&cell.v!==''?cell.v:{formula:cell.f.replace(/^=/,'')}):cell.v
    if(typeof value!=='number'&&typeof value!=='string'&&(!value||typeof value!=='object'||!('formula' in value)))return
    if(value==='')return
    if(r>maxRows)throw Error('The pilot supports 100 entry rows.')
    let line=grid.get(r);if(!line){line=new Map();grid.set(r,line)}
-   const numericColumn=app==='moed'?c>=2:c>=1
    // Week and Mode typed in a common way are stored in one form.
    if(app==='moed'&&r>0&&(c===0||c===1)&&(typeof value==='string'||typeof value==='number')){line.set(c,(c===0?readDate(String(value)):readMode(String(value)))??value as Value);return}
-   line.set(c,r>0&&numericColumn&&typeof value==='string'&&/^\d+(?:\.\d+)?$/.test(value.trim())?Number(value):value as Value)
+   line.set(c,r>0&&numericColumn(app,c)&&typeof value==='string'&&/^\d+(?:\.\d+)?$/.test(value.trim())?Number(value):value as Value)
  }
  if(tab.data?.length)tab.data.forEach((row,r)=>row?.forEach((cell,c)=>save(r,c,cell)))
  else tab.celldata?.forEach(cell=>save(cell.r,cell.c,cell.v))
- if(headings(app).some((k,i)=>grid.get(0)?.get(i)!==k))throw Error('The column headings on Entries changed. Undo your last change (Ctrl+Z), or reset to the template.')
- return [...grid.entries()].filter(([r])=>r>0).sort(([a],[b])=>a-b).map(([,row])=>col.map((_,i)=>row.get(i)??''))
+ if(headings(app).some((k,i)=>grid.get(0)?.get(i)!==k))throw Error('The column headings on Entries changed. Undo your last change, or reset to the template.')
+ const lines=[...grid.entries()].filter(([r])=>r>0).sort(([a],[b])=>a-b)
+ return {rows:lines.map(([,row])=>col.map((_,i)=>row.get(i)??'')),at:lines.map(([r])=>r)}
 }
 async function downloadXlsx(app:Workspace,rows:Value[][]){
  const {Workbook:ExcelWorkbook}=await import('exceljs')
@@ -130,25 +138,35 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
  const [earlier,recent]=report.kind==='exam'?(report.rows.length===2?report.rows:[undefined,report.rows[0]]):[]
  const complete=!!(earlier&&recent&&!earlier.partial&&!recent.partial)
  const change=(a:number|null|undefined,b:number|null|undefined)=>complete&&a!=null&&b!=null?Math.round((a-b)*10)/10:null
- const readCurrent=()=>{const rows=toRows(workspace,latest.current);validated(workspace,rows);return rows}
+ const [pending,setPending]=useState(0)
+ /** Check the finished rows. Rows still being typed are left out, and a problem names the row the person sees. */
+ const check=(rows:Value[][],rowNumber:(i:number)=>number)=>{
+   const done=rows.map((row,i)=>({row,i})).filter(({row})=>!blank(row)&&!partial(row)),entries=done.map(d=>normalize(workspace,d.row))
+   const waiting=rows.filter(partial).length
+   if(!entries.length&&waiting)return {entries:null,problem:null,waiting}
+   try{validated(workspace,entries);return {entries,problem:null,waiting}}
+   catch(e){return {entries:null,problem:problemOf(e,n=>rowNumber(done[n-1]?.i??n-1)),waiting}}
+ }
+ const apply=(entries:Value[][])=>{const key=JSON.stringify(entries);if(key!==latestValid.current){latestValid.current=key;setLocked('');onApply(entries)}}
+ const readCurrent=()=>{const rows=toRows(workspace,latest.current).filter(r=>!partial(r)).map(r=>normalize(workspace,r));validated(workspace,rows);return rows}
  const update=(next:Data)=>{
    latest.current=next;snapshot.current=next
-   try{
-     const rows=readCurrent(),key=JSON.stringify(rows)
-     if(key!==latestValid.current){latestValid.current=key;setLocked('');onApply(rows)}
-     setProblem(null);onDraft?.(null)
-   }catch(e){
-     setProblem(problemOf(e,n=>n+1))
-     // Keep what was typed so a reload doesn't drop it. A sheet whose headings changed can't be read as rows.
-     try{onDraft?.({rows:toRows(workspace,next),view:'sheet'})}catch{/* the banner explains how to fix it */}
-   }
+   let read:{rows:Value[][];at:number[]}
+   // A sheet whose headings changed can't be read as rows. The banner explains how to fix it.
+   try{read=readSheet(workspace,next)}catch(e){setProblem(problemOf(e,n=>n+1));return}
+   const result=check(read.rows,i=>read.at[i]+1)
+   setPending(result.waiting);setProblem(result.problem)
+   if(result.entries)apply(result.entries)
+   // Keep what was typed so a reload doesn't drop it.
+   onDraft?.(result.problem||result.waiting?{rows:read.rows,view:'sheet'}:null)
  }
  const editTable=(rows:Value[][])=>{
    // The table now holds the entries, so a sheet kept from earlier can't bring older values back.
    setTableRows(rows);snapshot.current=undefined
-   const filled=rows.map((row,i)=>({row,i})).filter(({row})=>!blank(row))
-   try{const entries=filled.map(f=>f.row);validated(workspace,entries);const key=JSON.stringify(entries);if(key!==latestValid.current){latestValid.current=key;onApply(entries)};setProblem(null);onDraft?.(filled.length<rows.length?{rows,view:'table'}:null)}
-   catch(e){setProblem(problemOf(e,n=>(filled[n-1]?.i??n-1)+1));onDraft?.({rows,view:'table'})}
+   const result=check(rows,i=>i+1)
+   setPending(result.waiting);setProblem(result.problem)
+   if(result.entries)apply(result.entries)
+   onDraft?.(result.problem||result.waiting||rows.some(blank)?{rows,view:'table'}:null)
  }
  const switchView=(next:'sheet'|'table')=>{
    if(next===view)return
@@ -160,7 +178,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    }
    else{
      // The sheet now holds the rows, so the table's draft and its row numbers no longer apply.
-     const fresh=initial(workspace,tableRows.filter(r=>!blank(r)));onDraft?.(null);setProblem(null);setSource(fresh);setView(next);update(fresh);return
+     const fresh=initial(workspace,tableRows.filter(r=>!blank(r)).map(r=>normalize(workspace,r)));onDraft?.(null);setProblem(null);setSource(fresh);setView(next);update(fresh);return
    }
    setView(next)
  }
@@ -170,7 +188,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
  useEffect(()=>{if(draft?.view==='table')editTable(draft.rows);else if(draft)update(source)},[])
  const download=async()=>{
    setWorking(true);setExportError('')
-   try{await downloadXlsx(workspace,view==='table'?(()=>{const rows=tableRows.filter(r=>!blank(r));validated(workspace,rows);return rows})():readCurrent())}
+   try{await downloadXlsx(workspace,view==='table'?(()=>{const rows=tableRows.filter(r=>!blank(r)&&!partial(r)).map(r=>normalize(workspace,r));validated(workspace,rows);return rows})():readCurrent())}
    catch(e){setExportError(e instanceof Error?e.message:'The workbook couldn’t be exported.')}
    finally{setWorking(false)}
  }
@@ -184,7 +202,9 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
  const groups=report.kind==='progress'?report.rows.slice(0,-1):[]
  const all=report.kind==='progress'?report.rows.at(-1):undefined
  const analysisBody=<div className="insight-body">
-  {issue?<Alert>The analysis shows the last valid entries until this is fixed.</Alert>:report.kind==='exam'?<>
+  {issue&&<Alert>These figures are from the last valid entries. They update once the problem above is fixed.</Alert>}
+  {pending>0&&<p className="insight-note">{pending===1?'One row is':pending+' rows are'} still being filled in, so {pending===1?'it isn’t':'they aren’t'} counted yet.</p>}
+  {report.kind==='exam'?<>
    {recent&&<div className="insight-stats">
     <Stat label="Participation" value={pct(recent.total.rate)} delta={change(recent.total.rate,earlier?.total.rate)} note={recent.total.participated+' of '+recent.total.eligible}/>
     <Stat label="Average score" value={pct(recent.total.average)} delta={change(recent.total.average,earlier?.total.average)} note={recent.total.graded+' graded'}/>
@@ -205,18 +225,18 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
  return <section className="work workbook" aria-label={label(workspace)}>
    {header(<>
     {!small&&viewSwitch}
+    {view==='sheet'&&<><IconButton label="Undo" onClick={()=>book.current?.handleUndo()}><Undo2 size={16} aria-hidden/></IconButton><IconButton label="Redo" onClick={()=>book.current?.handleRedo()}><Redo2 size={16} aria-hidden/></IconButton></>}
     <Button variant="ghost" aria-label="Ask about this" onClick={()=>onAsk(report.kind==='exam'?'Compare exam participation and scores for the latest two weeks and suggest next actions.':'Summarise progression for each group and the whole church, and what to look at next.')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
+    <Button variant="ghost" aria-label="Reset to template" onClick={()=>setResetting(true)}><RotateCcw size={15} aria-hidden/><span className="hide-sm">Reset</span></Button>
     <Menu.Root>
      <Menu.Trigger className="ui-btn" data-variant="secondary" aria-label="Export" disabled={working}><Download size={15} aria-hidden/><span className="hide-sm">{working?'Exporting…':'Export'}</span><ChevronDown size={14} aria-hidden className="hide-sm"/></Menu.Trigger>
      <MenuPopup align="end">
       {issue&&<div className="ui-menu-label">Fix the entries to export</div>}
       <MenuItem disabled={!!issue} onClick={exportReport}><FileText size={16} aria-hidden/>Report<span className="menu-meta">Word</span></MenuItem>
       <MenuItem disabled={!!issue} onClick={()=>void download()}><Download size={16} aria-hidden/>Workbook<span className="menu-meta">Excel</span></MenuItem>
-      <Menu.Separator className="ui-menu-sep"/>
-      <MenuItem onClick={()=>setResetting(true)}><RotateCcw size={16} aria-hidden/>Reset to template</MenuItem>
      </MenuPopup>
     </Menu.Root>
-    <Button ref={analysisButton} variant="secondary" aria-label="Analysis" aria-pressed={analysis} onClick={()=>{if(view==='sheet')update(latest.current);showAnalysis(v=>!v)}}><PanelRight size={15} aria-hidden/><span className="hide-sm">Analysis</span></Button>
+    <IconButton ref={analysisButton} label={analysis?'Hide analysis':'Show analysis'} aria-pressed={analysis} onClick={()=>{if(view==='sheet')update(latest.current);showAnalysis(v=>!v)}}><PanelRight size={16} aria-hidden/></IconButton>
    </>)}
    {issue&&<PageAlert tone="warn" action={view==='sheet'&&problem?.row===undefined?<Button variant="secondary" size="sm" onClick={()=>setResetting(true)}><RotateCcw size={14} aria-hidden/>Reset to template</Button>:undefined}><span id="entry-problem">{issue}</span></PageAlert>}
    {locked&&!issue&&<PageAlert tone="warn" onDismiss={()=>setLocked('')}>{locked}</PageAlert>}
@@ -226,7 +246,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
     <div className="workbook-main">
      {small&&<div className="workbook-bar">{viewSwitch}</div>}
      {view==='table'?<EntryTable columns={tableColumns(workspace)} rows={tableRows} onRows={editTable} problem={problem??undefined} maxRows={maxRows}/>:
-     <div className="workbook-stage" onKeyDownCapture={guardKeys}><Workbook ref={book} data={source} toolbarItems={['undo','redo']} cellContextMenu={['copy','paste']} headerContextMenu={['copy','paste']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit hooks={hooks} onChange={update}/></div>}
+     <div className="workbook-stage" onKeyDownCapture={guardKeys}><Workbook ref={book} data={source} toolbarItems={['undo','redo']} cellContextMenu={['copy','paste']} headerContextMenu={['copy','paste']} showToolbar={false} showFormulaBar showSheetTabs forceCalculation allowEdit hooks={hooks} onChange={update}/></div>}
     </div>
     {analysis&&!small&&<aside className="insight-panel" aria-label="Analysis"><div className="insight-head"><h2>Analysis</h2><IconButton size="sm" label="Close analysis" onClick={()=>{showAnalysis(false);analysisButton.current?.focus()}}><X size={16} aria-hidden/></IconButton></div>{analysisBody}</aside>}
    </div>

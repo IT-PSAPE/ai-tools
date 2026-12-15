@@ -86,6 +86,8 @@ describe('ministry tools',()=>{
     expect(names('moed','exam')).toEqual(['exam_comparison','education_summary','draft_document'])
     expect(names('moed','education')).toEqual(names('moed','exam'))
     expect(names('moev','lesson')).toEqual(['progression_summary','loss_reasons','lesson_checklist','draft_document'])
+    // With no source for reasons, chat isn't offered them.
+    expect(createMinistryTools({workspace:'moev',area:'lesson',data:{progress:data.progress}}).map(t=>t.spec.name)).toEqual(['progression_summary','lesson_checklist','draft_document'])
   })
   it('answers every built-in prompt offline, without talking about setup',async()=>{
     const assistant=createAssistant({model:createLocalProvider(),data:()=>data,guidance:()=>[]})
@@ -104,7 +106,11 @@ describe('ministry tools',()=>{
       const reply=await ask(w,a,q)
       expect(reply.steps?.[0].tool,q).toBe(tool)
       expect(reply.text).not.toMatch(/model|offline|demo|connect/i)
+      // Figures come back as sentences, never as raw data.
+      expect(reply.text,q).not.toMatch(/[{}"]/)
     }
+    expect((await ask('moed','exam',cases[4][2])).text).toMatch(/Next: /)
+    expect((await ask('moev','lesson',cases[1][2])).text).toMatch(/Group A: 8 of 12 progressed \(66\.7%\)/)
     const doc=await ask('moed','exam','Write a weekly exam report document I can share with the team.')
     expect(doc.artifacts?.[0]).toMatchObject({kind:'document'})
     const fb=await ask('moev','lesson',cases[3][2])
@@ -125,9 +131,9 @@ describe('ministry tools',()=>{
     expect(reply.text).toContain('Lost contact: 5 (50%)')
     expect(reply.provider).toBe('local-preview')
     const tools=createMinistryTools({workspace:'moed',area:'exam',data})
-    const {provider}=scripted({toolCalls:[{id:'d',name:'draft_document',arguments:JSON.stringify({title:'Weekly report',sections:[{heading:'Summary',body:'Up 10 pp.'}]})}]},{text:'Ready.'})
+    const {provider}=scripted({toolCalls:[{id:'d',name:'draft_document',arguments:JSON.stringify({title:'Weekly report',sections:[{heading:'Summary',body:'Up 10 pts.'}]})}]},{text:'Ready.'})
     const result=await runAgent({provider,system:'s',input:'Write the weekly report',tools})
-    expect(result.artifacts).toEqual([{kind:'document',title:'Weekly report',sections:[{heading:'Summary',body:'Up 10 pp.'}]}])
+    expect(result.artifacts).toEqual([{kind:'document',title:'Weekly report',sections:[{heading:'Summary',body:'Up 10 pts.'}]}])
   })
 })
 

@@ -53,7 +53,8 @@ export function createMinistryTools({workspace,data,guidance=[]}:{workspace:'moe
         }
         return Object.keys(out).length?out:none('progression')
       }}))
-    tools.push(defineTool<{group?:string}>({
+    // Reasons are offered only once a source for them exists, so chat never answers from figures nobody can see.
+    if(data.reasons?.rows.length)tools.push(defineTool<{group?:string}>({
       label:'Reasons fruit didn’t progress',
       spec:{name:'loss_reasons',description:'Qualitative reasons recorded for fruit that did not progress to the next stage: share of each reason overall, by stage, and the top reason per group.',
         parameters:{type:'object',properties:{group:{type:'string',maxLength:80,description:'Only this group.'}}}},

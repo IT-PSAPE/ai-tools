@@ -13,7 +13,7 @@ const drafts=new Map<string,string>()
 export function stopReplies(turnIds:string[]){for(const id of turnIds)running.get(id)?.cancel()}
 
 const suggestions={
- moev:[{label:'Why fruit didn’t progress',text:'What are the main reasons fruit didn’t progress, and which group is most affected?',Icon:ChartNoAxesCombined},{label:'Progression by group',text:'Summarise EV progression for each group and the whole church.',Icon:ChartNoAxesCombined},{label:'Review a BB lesson',text:'What makes a strong BB lesson response? Give me a short checklist.',Icon:ClipboardCheck}],
+ moev:[{label:'Progression by group',text:'Summarise EV progression for each group and the whole church.',Icon:ChartNoAxesCombined},{label:'Draft a progression update',text:'Write a progression update document I can share with the group leaders.',Icon:FileText},{label:'Review a BB lesson',text:'What makes a strong BB lesson response? Give me a short checklist.',Icon:ClipboardCheck}],
  moed:[{label:'Compare exam weeks',area:'exam' as Area,text:'Compare this week’s exam participation and scores with last week, including in-person and online, and suggest next actions.',Icon:ChartNoAxesCombined},{label:'Attendance and assignments',area:'education' as Area,text:'How are attendance and assignment submission trending?',Icon:BookOpen},{label:'Draft an exam update',area:'exam' as Area,text:'Write a weekly exam report document I can share with the team.',Icon:FileText}]
 }
 export type SaveFeedback=(turn:Turn,kind:'example'|'correction',correction?:string)=>void
