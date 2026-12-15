@@ -24,7 +24,7 @@ export function MemoryPage({workspace,records,onChange,onBack,fromArea,saved}:{w
  const list=records.filter(r=>r.scope===scope&&(archive?r.state==='archived':r.state!=='archived'))
  const edited=active&&(title!==active.title||body!==active.body||kind!==active.kind)
  return <section className="memory-page">
-  <header className="studio-head"><div><h1>Memory</h1><p>Guidance and examples approved for chat.</p></div><button className="studio-primary" onClick={()=>select()}><Plus size={16} aria-hidden/>Add memory</button></header>
+  <header className="studio-head"><div><h2>Memory</h2><p>Guidance and examples for chat.</p></div><button className="studio-primary" onClick={()=>select()}><Plus size={16} aria-hidden/>Add memory</button></header>
   <div className="memory-toolbar">
     {scopes(workspace).length>1&&<label><span className="sr-only">Memory area</span><select value={scope} onChange={e=>setScope(e.target.value as Area)}>{scopes(workspace).map(a=><option key={a} value={a}>{areaLabel[a]}</option>)}</select></label>}
     <button className="quiet-button" aria-pressed={archive} onClick={()=>setArchive(v=>!v)}>{archive?'Show current':'Show archived'}</button>
@@ -34,7 +34,7 @@ export function MemoryPage({workspace,records,onChange,onBack,fromArea,saved}:{w
     <div className="memory-empty"><strong>{archive?'No archived entries':'No memory for '+areaLabel[scope].toLowerCase()}</strong><p>{archive?'Archived items won’t be used in chat.':'Add an instruction, rubric or example when chat needs something to refer to.'}</p></div>}
   <footer className="memory-foot"><span>Saved in this browser only.</span>{onBack&&<button className="text-action" onClick={onBack}>Return to conversation</button>}</footer>
   <Dialog.Root open={open} onOpenChange={setOpen}>
-   <Dialog.Portal><Dialog.Backdrop className="overlay"/><Dialog.Popup className="memory-dialog" finalFocus={trigger}>
+   <Dialog.Portal><Dialog.Backdrop className="overlay memory-edit-backdrop"/><Dialog.Popup className="memory-dialog" finalFocus={trigger}>
     <div className="insight-head"><Dialog.Title>{active?'Review memory':'Add memory'}</Dialog.Title><Dialog.Close className="icon-button" aria-label="Close memory editor"><X size={18}/></Dialog.Close></div>
     <Dialog.Description className="memory-dialog-description">{areaLabel[scope]} · {active?.state==='active'?'Approved':active?.state==='archived'?'Archived':'Draft'}</Dialog.Description>
     <form className="stack memory-form" onSubmit={e=>{

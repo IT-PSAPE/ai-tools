@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach,expect,it} from 'vitest'
-import {cleanup,fireEvent,render,screen} from '@testing-library/react'
+import {cleanup,fireEvent,render,screen,within,waitFor} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {App} from './app'
 import {fixture,sheets,validated} from './workbooks/model'
@@ -31,6 +31,7 @@ it('separates memory by app and area and only uses approved entries',async()=>{
  expect(eligible(loadMemory('moed'),'exam')).toHaveLength(1)
  expect(eligible(loadMemory('moed'),'education')).toHaveLength(0)
  expect(loadMemory('moev')).toHaveLength(0)
+ await user.click(screen.getByRole('button',{name:'Close settings'}))
  await user.click(screen.getByRole('button',{name:'New chat'}))
  expect(screen.getByText('Approved context: Exam coverage rule')).toBeTruthy()
  first.unmount()
@@ -83,6 +84,25 @@ it('creates an image, opens its actions and reuses both prompt and ratio',async(
  expect(prompt.value).toBe(original)
  expect(ratio.value).toBe('portrait')
  await user.click(screen.getByRole('button',{name:'Create preview'}))
- expect(screen.getAllByRole('button',{name:/View preview:/})).toHaveLength(2)
+ expect(screen.getByRole('status',{name:'Preparing sample preview'})).toBeTruthy()
+ expect(screen.getAllByRole('button',{name:/View preview:/})).toHaveLength(1)
+ await waitFor(()=>expect(screen.getAllByRole('button',{name:/View preview:/})).toHaveLength(2))
  expect(screen.getByText(/No image model connected/)).toBeTruthy()
+})
+
+it('restores real browser chat history in the correct app',async()=>{
+ const user=userEvent.setup()
+ const first=render(<App workspace="moed"/>)
+ fireEvent.change(screen.getByRole('textbox',{name:'Message'}),{target:{value:'Summarise a sample exam week'}})
+ await user.click(screen.getByRole('button',{name:'Send message'}))
+ await waitFor(()=>expect(localStorage.getItem('psape:chats:v1:moed')).toContain('Summarise a sample exam week'))
+ first.unmount()
+ const second=render(<App workspace="moed"/>)
+ const history=screen.getByRole('navigation',{name:'Your chats'})
+ await user.click(within(history).getByRole('button',{name:'Summarise a sample exam week'}))
+ expect(within(screen.getByRole('list',{name:'Conversation'})).getByText('Summarise a sample exam week')).toBeTruthy()
+ expect(screen.getByRole('button',{name:/^New chat$/}).getAttribute('aria-current')).toBeNull()
+ second.unmount()
+ render(<App workspace="moev"/>)
+ expect(screen.queryByRole('button',{name:'Summarise a sample exam week'})).toBeNull()
 })
