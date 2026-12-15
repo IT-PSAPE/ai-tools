@@ -21,3 +21,11 @@ export const isGrid=<T,>(v:unknown):v is T=>Array.isArray(v)&&v.length<=2000&&v.
 export const isEducation=<T,>(v:unknown):v is T=>Array.isArray(v)&&v.length<=2000&&v.every(r=>typeof r==='object'&&r!==null
   &&typeof (r as Record<string,unknown>).week==='string'&&typeof (r as Record<string,unknown>).cohort==='string'
   &&['expected','attended','due','submitted'].every(k=>typeof (r as Record<string,unknown>)[k]==='number'))
+export const isReview=<T,>(v:unknown):v is T=>{
+  if(v===null)return true
+  if(typeof v!=='object')return false
+  const r=v as Record<string,unknown>
+  return typeof r.lesson==='string'&&r.lesson.length<=20000&&typeof r.editing==='boolean'&&Array.isArray(r.rows)&&r.rows.length<=20
+    &&r.rows.every(x=>typeof x==='object'&&x!==null&&typeof (x as Record<string,unknown>).id==='string'&&typeof (x as Record<string,unknown>).evidence==='string'
+      &&[undefined,0,1,2].includes((x as Record<string,unknown>).level as number))
+}

@@ -1,7 +1,7 @@
 import {Component,lazy,Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {demoEducation,educationRows,type EducationRow,type Workspace} from '@psape/domain'
 import {createAssistant,createLocalProvider,createProxyProvider,proxyStatus,type Area,type ModelProvider} from '@psape/ai'
-import {Button,EmptyState} from '@psape/ui'
+import {Button,CircleAlert,EmptyState} from '@psape/ui'
 import {AppShell,PageHeader,toolLabels,type ProjectAction,type ShellProfile,type View} from './navigation'
 import {ChatPage} from './chat/chat-page'
 import {applyThreadAction,loadChats,loadProjects,makeThread,saveChats,saveProjects,type Project,type Thread,type ThreadAction,type Turn} from './chat/conversations'
@@ -9,7 +9,7 @@ import {asGuidance,eligible,feedbackDraft,loadMemory,storageKey,type MemoryRecor
 import {loadImagesHistory,saveImagesHistory,type ImageTrial} from './images/history'
 import type {WorkbookSnapshot} from './workbooks/workbook-page'
 import type {LessonReview} from './workspaces/moev'
-import {isEducation,isGrid,loadLocal,saveLocal} from './local-data'
+import {isEducation,isGrid,isReview,loadLocal,saveLocal} from './local-data'
 import {fixture,ministryData,validated,type Value} from './workbooks/model'
 import {SettingsDialog,type SettingsSection} from './settings-dialog'
 import './styles.css'
@@ -31,7 +31,7 @@ class ToolBoundary extends Component<{children:ReactNode;onReset?:()=>void;heade
  static getDerivedStateFromError(){return {failed:true}}
  render(){
   if(!this.state.failed)return this.props.children
-  return <>{this.props.header}<div className="work-body narrow"><EmptyState title="This page couldn’t open"
+  return <>{this.props.header}<div className="work-body narrow"><EmptyState icon={<CircleAlert size={22}/>} title="This page couldn’t open"
    action={this.props.onReset&&<Button variant="secondary" onClick={this.props.onReset}>Back to chat</Button>}>Your chats are safe. Go back to chat, or reload the page if it keeps happening.</EmptyState></div></>
  }
 }
@@ -59,13 +59,15 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
  const model=useModel(workspace,modelOverride)
  const [historySaved,setHistorySaved]=useState(true)
  const [settings,setSettings]=useState<SettingsSection|null>(null)
+ const [memoryDirty,setMemoryDirty]=useState(false)
  const settingsTrigger=useRef<HTMLElement|null>(null)
  useEffect(()=>setHistorySaved(saveChats(workspace,threads)),[workspace,threads])
  // Menus and dialogs render outside the shell, so the skin goes on the document too.
  useEffect(()=>{document.documentElement.dataset.app=workspace},[workspace])
  const [selected,setSelected]=useState('')
  const [starter,setStarter]=useState<{id:string;prompt:string}|null>(null)
- const [review,setReview]=useState<LessonReview|null>(null)
+ const [review,setReview]=useState<LessonReview|null>(()=>workspace==='moev'?loadLocal('review',workspace,isReview<LessonReview|null>,()=>null):null)
+ useEffect(()=>{if(workspace==='moev')saveLocal('review',workspace,review)},[workspace,review])
  const [memory,setMemory]=useState<MemoryRecord[]>(()=>loadMemory(workspace))
  const [saved,setSaved]=useState(true)
  const [images,setImages]=useState<ImageTrial[]>(()=>loadImagesHistory(workspace))
@@ -158,20 +160,20 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
    provider={assistant} live={model.live} modelLabel={model.label} timeoutMs={model.live?60000:8000} onFeedback={feedback}
    initialPrompt={starter?.id===current.id?starter.prompt:''}
    onMemory={()=>openSettings('memory')} onImages={()=>changeView('images')} onTurn={u=>{setStarter(null);update(current.id,t=>({...t,turns:[...t.turns,u]}))}} onFinish={(id,value)=>finish(current.id,id,value)}/>
-  const body=view==='images'?<Images workspace={workspace} images={images} onAdd={startImage} onDelete={id=>setImages(list=>list.filter(i=>i.id!==id))} historySaved={imageHistorySaved} header={header('',false)()}/>:
+  const body=view==='images'?<Images workspace={workspace} images={images} onAdd={startImage} onDelete={id=>setImages(list=>list.filter(i=>i.id!==id))} historySaved={imageHistorySaved} header={header(images.length?'Images':'',false)()}/>:
    view==='tracking'?<Book key={bookKey} onReset={resetBook} workspace={workspace} entryRows={entries} onApply={setEntries} snapshot={workbook} header={header(toolTitle('tracking'))} onAsk={p=>askInChat(workspace==='moed'?'exam':'lesson',p)}/>:
    view==='feedback'&&workspace==='moev'?<Feedback model={model} guidance={asGuidance(memory.filter(r=>r.scope==='lesson'&&r.state==='active'))} header={header(toolTitle('feedback'))} review={review} onReview={setReview} onAsk={p=>askInChat('lesson',p)}/>:
    view==='education'&&workspace==='moed'?<Education rows={education} setRows={setEducation} onAsk={p=>askInChat('education',p)} header={header(toolTitle('education'))}/>:null
-  const chrome=view==='images'?header('',false)():header(toolTitle(view))()
+  const chrome=view==='images'?header(images.length?'Images':'',false)():header(toolTitle(view))()
   return <ToolBoundary key={view} onReset={backToChat} header={chrome}><Suspense fallback={<>{chrome}<Loading label="Opening…"/></>}>{body}</Suspense></ToolBoundary>
  }
  return <><AppShell nav={{workspace,view,threads:threads.filter(t=>t.turns.length),activeId:current.id,newChat:addChat,changeView,selectChat,warm,profile,historySaved,settingsOpen:settings!==null,openSettings:()=>openSettings('account'),projects,onThread:threadAction,addProject,onProject:projectAction}}
   open={desktopOpen} changeOpen={()=>setDesktopOpen(v=>!v)} mobileOpen={mobileOpen} changeMobile={setMobileOpen}>
   {page}
  </AppShell>
- <SettingsDialog app={workspace} section={settings} profile={profile} model={model} onSection={setSettings} onClose={()=>setSettings(null)} trigger={settingsTrigger}>
+ <SettingsDialog app={workspace} section={settings} profile={profile} model={model} onSection={setSettings} onClose={()=>setSettings(null)} trigger={settingsTrigger} dirty={memoryDirty}>
   <ToolBoundary><Suspense fallback={<Loading label="Opening memory…"/>}>
-   <Memory workspace={workspace} records={memory} onChange={persist} saved={saved} fromArea={current.area}/>
+   <Memory workspace={workspace} records={memory} onChange={persist} saved={saved} fromArea={current.area} onDirty={setMemoryDirty}/>
   </Suspense></ToolBoundary>
  </SettingsDialog></>
 }

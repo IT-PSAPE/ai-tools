@@ -1,5 +1,5 @@
-import {useState} from 'react'
-import {Alert,ArrowLeft,Badge,Button,ChevronRight,ConfirmDialog,EmptyState,Field,Input,Plus,Segmented,Select,TextArea} from '@psape/ui'
+import {useEffect,useState} from 'react'
+import {Alert,ArrowLeft,Badge,Brain,Button,ChevronRight,ConfirmDialog,EmptyState,Field,Input,Plus,Segmented,Select,TextArea} from '@psape/ui'
 import type {Workspace} from '@psape/domain'
 import type {Area} from '@psape/ai'
 import {areaLabel} from '../chat/conversations'
@@ -9,7 +9,7 @@ const stateLabel={active:'Approved',draft:'Draft',archived:'Archived'} as const
 const stateTone={active:'accent',draft:'highlight',archived:undefined} as const
 
 /** Memory lives inside Settings: a list, and an editor that replaces the list (no dialog on a dialog). */
-export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspace:Workspace;records:MemoryRecord[];onChange:(records:MemoryRecord[])=>void;fromArea:Area;saved:boolean}){
+export function MemoryPage({workspace,records,onChange,fromArea,saved,onDirty}:{workspace:Workspace;records:MemoryRecord[];onChange:(records:MemoryRecord[])=>void;fromArea:Area;saved:boolean;onDirty?:(dirty:boolean)=>void}){
  const [scope,setScope]=useState<Area>(fromArea)
  const [show,setShow]=useState<'current'|'archived'>('current')
  const [editing,setEditing]=useState<null|{id:string}>(null)
@@ -29,8 +29,11 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspac
  const remove=()=>{if(!active)return;onChange(records.filter(r=>r.id!==active.id));setEditing(null)}
  const list=records.filter(r=>r.scope===scope&&(show==='archived'?r.state==='archived':r.state!=='archived'))
  const edited=active&&(title!==active.title||body!==active.body||kind!==active.kind)
+ const dirty=!!editing&&(!!edited||!active&&!!(title.trim()||body.trim()))
+ useEffect(()=>{onDirty?.(dirty)},[dirty,onDirty])
+ useEffect(()=>()=>onDirty?.(false),[onDirty])
  if(editing)return <section className="memory">
-  <button className="back-link" onClick={()=>{if(edited||!active&&(title.trim()||body.trim()))setLeaving(true);else setEditing(null)}}><ArrowLeft size={15} aria-hidden/>All memory</button>
+  <button className="back-link" onClick={()=>{if(dirty)setLeaving(true);else setEditing(null)}}><ArrowLeft size={15} aria-hidden/>All memory</button>
   <div className="memory-edit-head"><h2>{active?'Review memory':'Add memory'}</h2>{active&&<Badge tone={stateTone[active.state]}>{stateLabel[active.state]}</Badge>}</div>
   <p className="memory-sub">{areaLabel[scope]}{active?.state==='draft'?' · Chat won’t use this until it’s approved.':''}</p>
   <form className="memory-form" onSubmit={e=>{
@@ -65,6 +68,6 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspac
   {list.length?<ul className="memory-list">{list.map(r=><li key={r.id}><button className="memory-row" onClick={()=>open(r)}>
    <span className="memory-row-text"><strong>{r.title}</strong><small>{r.kind}</small></span><Badge tone={stateTone[r.state]}>{stateLabel[r.state]}</Badge><ChevronRight size={16} aria-hidden/>
   </button></li>)}</ul>
-  :<EmptyState title={show==='archived'?'Nothing archived':'No memory for '+areaLabel[scope].toLowerCase()+' yet'}>{show==='archived'?'Archived items aren’t used in chat.':'Add an instruction, rubric or example. Corrections you make in chat also land here as drafts.'}</EmptyState>}
+  :<EmptyState icon={<Brain size={22}/>} title={show==='archived'?'Nothing archived':'No memory for '+areaLabel[scope].toLowerCase()+' yet'}>{show==='archived'?'Archived items aren’t used in chat.':'Add an instruction, rubric or example. Corrections you make in chat also land here as drafts.'}</EmptyState>}
  </section>
 }

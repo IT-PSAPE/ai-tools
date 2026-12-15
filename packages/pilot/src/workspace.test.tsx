@@ -7,6 +7,19 @@ import {fixture,sheets,validated} from './workbooks/model'
 import {eligible,loadMemory} from './memory/model'
 
 afterEach(()=>{cleanup();localStorage.clear()})
+type User=ReturnType<typeof userEvent.setup>
+// The composer's Add menu carries memory in use and, for MOED, the chat's topic.
+async function inAddMenu<T>(user:User,read:()=>T){
+ await user.click(screen.getByRole('button',{name:'Add'}))
+ await screen.findByRole('menu')
+ const value=read()
+ await user.keyboard('{Escape}')
+ await waitFor(()=>expect(screen.queryByRole('menu')).toBeNull())
+ return value
+}
+const memoryInUse=(user:User)=>inAddMenu(user,()=>screen.getByRole('menuitem',{name:/Memory and guidance/}).querySelector('.menu-meta')?.textContent??'')
+const topic=(user:User)=>inAddMenu(user,()=>screen.getAllByRole('menuitemradio').find(r=>r.getAttribute('aria-checked')==='true')?.textContent??'')
+
 it('has two standalone app shells with no cross-app switcher',()=>{
  const first=render(<App workspace="moev"/>)
  expect(screen.getByRole('heading',{name:'What shall we work on today?'})).toBeTruthy()
@@ -33,14 +46,15 @@ it('separates memory by app and area and only uses approved entries',async()=>{
  expect(loadMemory('moev')).toHaveLength(0)
  await user.click(screen.getByRole('button',{name:'Close settings'}))
  await user.click(screen.getByRole('button',{name:'New chat'}))
- expect(screen.getByRole('button',{name:'Approved memory in use: Exam coverage rule'})).toBeTruthy()
+ expect(await memoryInUse(user)).toBe('1 in use')
  first.unmount()
  render(<App workspace="moed"/>)
- expect(screen.getByRole('button',{name:'Approved memory in use: Exam coverage rule'})).toBeTruthy()
- await user.click(screen.getByRole('button',{name:'Chat area: Exam'}))
- await user.click(await screen.findByRole('menuitem',{name:/Education/}))
- expect(screen.getByRole('button',{name:'Chat area: Education'})).toBeTruthy()
- expect(screen.queryByRole('button',{name:/Approved memory in use/})).toBeNull()
+ expect(await memoryInUse(user)).toBe('1 in use')
+ await user.click(screen.getByRole('button',{name:'Add'}))
+ fireEvent.click(await screen.findByRole('menuitemradio',{name:/Education/}))
+ await user.keyboard('{Escape}')
+ expect(await topic(user)).toBe('Education')
+ expect(await memoryInUse(user)).toBe('')
 })
 it('derives linked formulas and validated analysis from the same inputs',()=>{
  const rows=fixture('moed')
@@ -84,7 +98,7 @@ it('shows MOED education from shared data and opens a chat about it',async()=>{
  await user.click(screen.getByRole('button',{name:'Ask about this'}))
  const box=screen.getByRole('textbox',{name:'Message'}) as HTMLTextAreaElement
  expect(box.value).toMatch(/attendance/i)
- expect(screen.getByRole('button',{name:'Chat area: Education'})).toBeTruthy()
+ expect(await topic(user)).toBe('Education')
 })
 it('keeps the profile and settings separate, with memory inside Settings',async()=>{
  const user=userEvent.setup()
@@ -162,7 +176,7 @@ it('opens the workbook with its analysis and asks about it in a new chat',async(
  expect(within(panel).getByText('Participation')).toBeTruthy()
  await user.click(screen.getByRole('button',{name:'Ask about this'}))
  expect((screen.getByRole('textbox',{name:'Message'}) as HTMLTextAreaElement).value).toMatch(/participation/i)
- expect(screen.getByRole('button',{name:'Chat area: Exam'})).toBeTruthy()
+ expect(await topic(user)).toBe('Exam')
 })
 
 it('imports education rows from a chosen CSV file and keeps them after a reload',async()=>{
@@ -195,4 +209,41 @@ it('discards a memory draft only after confirming',async()=>{
  const confirm=await screen.findByRole('alertdialog',{name:'Discard this draft?'})
  await user.click(within(confirm).getByRole('button',{name:'Discard'}))
  await waitFor(()=>expect(loadMemory('moev')).toHaveLength(0))
+})
+
+it('edits the workbook in table view and holds export back while an entry is wrong',async()=>{
+ const user=userEvent.setup()
+ render(<App workspace="moed"/>)
+ await user.click(screen.getByRole('button',{name:'Exam workbook'}))
+ await user.click(await screen.findByRole('radio',{name:'Table'}))
+ const cells=screen.getAllByRole('textbox',{name:/, row 1$/}) as HTMLInputElement[]
+ const numberCell=cells.find(c=>c.inputMode==='decimal')!
+ const original=numberCell.value
+ fireEvent.change(numberCell,{target:{value:'-5'}})
+ expect(await screen.findByRole('button',{name:'Reset to template'})).toBeTruthy()
+ await user.click(screen.getByRole('button',{name:'Export'}))
+ expect(await screen.findByText('Fix the entries to export')).toBeTruthy()
+ for(const item of screen.getAllByRole('menuitem'))expect(item.getAttribute('aria-disabled')).toBe('true')
+ await user.keyboard('{Escape}')
+ fireEvent.change(numberCell,{target:{value:original}})
+ await waitFor(()=>expect(screen.queryByRole('button',{name:'Reset to template'})).toBeNull())
+ const before=screen.getAllByRole('textbox',{name:/, row/}).length
+ await user.click(screen.getByRole('button',{name:'Add row'}))
+ expect(screen.getAllByRole('textbox',{name:/, row/}).length).toBeGreaterThan(before)
+})
+
+it('asks before closing Settings with unsaved memory edits',async()=>{
+ const user=userEvent.setup()
+ render(<App workspace="moev"/>)
+ await user.click(screen.getByRole('button',{name:'Settings'}))
+ await user.click(screen.getByRole('button',{name:'Memory'}))
+ await user.click(await screen.findByRole('button',{name:'Add memory'}))
+ fireEvent.change(await screen.findByLabelText('Title'),{target:{value:'Half-written note'}})
+ await user.click(screen.getByRole('button',{name:'Close settings'}))
+ const confirm=await screen.findByRole('alertdialog',{name:'Discard your changes?'})
+ await user.click(within(confirm).getByRole('button',{name:'Cancel'}))
+ expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Half-written note')
+ await user.click(screen.getByRole('button',{name:'Close settings'}))
+ await user.click(within(await screen.findByRole('alertdialog',{name:'Discard your changes?'})).getByRole('button',{name:'Discard changes'}))
+ await waitFor(()=>expect(screen.queryByRole('heading',{name:'Settings'})).toBeNull())
 })

@@ -1,6 +1,7 @@
-import {educationSummary,examComparison,funnelSummary,progressSummary,reasonSummary,type EducationRow,type ExamRow,type FunnelRow,type ProgressRow,type ReasonRow} from '@psape/domain'
+import {educationSummary,examComparison,funnelSummary,pilotRubric,progressSummary,reasonSummary,type EducationRow,type ExamRow,type FunnelRow,type ProgressRow,type ReasonRow} from '@psape/domain'
 import {defineTool,type AnyTool} from './tools'
 import type {GuidanceItem} from './context'
+import {suggestLessonOffline} from './lesson'
 
 /** Where each dataset came from, so the model can say "this is sample data" when it is. */
 export type Sourced<T>={rows:T[];source:string}
@@ -10,11 +11,12 @@ const none=(what:string)=>({available:false,note:`No ${what} data has been enter
 /**
  * The tools are deliberately coarse and pre-aggregated: each returns a few hundred tokens of
  * finished figures and observations, never raw member rows. The model explains; code calculates.
- * Only tools for the current app and area are offered, so MoEV never sees MOED data and vice versa.
+ * Only tools for the current app are offered, so MoEV never sees MOED data and vice versa. Within an
+ * app the question decides which tool runs; the chat area only shapes guidance and memory.
  */
-export function createMinistryTools({workspace,area,data,guidance=[]}:{workspace:'moev'|'moed';area:'lesson'|'exam'|'education';data:MinistryData;guidance?:GuidanceItem[]}):AnyTool[]{
+export function createMinistryTools({workspace,data,guidance=[]}:{workspace:'moev'|'moed';area:'lesson'|'exam'|'education';data:MinistryData;guidance?:GuidanceItem[]}):AnyTool[]{
   const tools:AnyTool[]=[]
-  if(workspace==='moed'&&area==='exam')tools.push(defineTool<{mode?:'all'|'in-person'|'online'}>({
+  if(workspace==='moed')tools.push(defineTool<{mode?:'all'|'in-person'|'online'}>({
     label:'Exam comparison',
     spec:{name:'exam_comparison',description:'Latest two weeks of exam participation rate and average score, overall and by physical (in-person) and online mode, with week-on-week change and key observations.',
       parameters:{type:'object',properties:{mode:{type:'string',enum:['all','in-person','online'],description:'Limit the per-mode breakdown. Default all.'}}}},
@@ -26,7 +28,7 @@ export function createMinistryTools({workspace,area,data,guidance=[]}:{workspace
         participationChangePp:c.participationChange,averageChangePp:c.averageChange,
         modes:c.modes.filter(m=>mode==='all'||m.mode===mode),observations:c.observations}
     }}))
-  if(workspace==='moed'&&area==='education')tools.push(defineTool({
+  if(workspace==='moed')tools.push(defineTool({
     label:'Education summary',
     spec:{name:'education_summary',description:'Attendance rate and assignment submission rate for the latest two weeks, per class and overall, with week-on-week change.',parameters:{type:'object',properties:{}}},
     run(){
@@ -59,6 +61,16 @@ export function createMinistryTools({workspace,area,data,guidance=[]}:{workspace
         if(!data.reasons?.rows.length)return none('reason')
         const rows=group?data.reasons.rows.filter(r=>r.group.toLowerCase()===group.toLowerCase()):data.reasons.rows
         return {source:data.reasons.source,...reasonSummary(rows)}
+      }}))
+    tools.push(defineTool<{lesson?:string}>({
+      label:'BB lesson checklist',
+      spec:{name:'lesson_checklist',description:'The BB lesson checklist (criteria, weights and what each looks for). Given a lesson response, also suggests a level for each criterion with an exact supporting quote.',
+        parameters:{type:'object',properties:{lesson:{type:'string',maxLength:4000,description:'The lesson response to check, if the user gave one.'}}}},
+      run({lesson}){
+        const checklist=pilotRubric.map(c=>({label:c.label,weight:c.weight,lookFor:c.guidance}))
+        if(!lesson?.trim())return {checklist}
+        const r=suggestLessonOffline(lesson)
+        return {checklist,suggestedScore:r.score,criteria:r.criteria.map((c,i)=>({label:pilotRubric[i].label,level:c.level,quote:c.evidence}))}
       }}))
   }
   if(guidance.length)tools.push(defineTool<{id:string}>({

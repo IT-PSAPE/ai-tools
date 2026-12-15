@@ -81,11 +81,36 @@ describe('context',()=>{
 })
 
 describe('ministry tools',()=>{
-  it('offers only the tools for the current app and area',()=>{
+  it('offers only the tools for the current app',()=>{
     const names=(w:'moev'|'moed',a:'lesson'|'exam'|'education')=>createMinistryTools({workspace:w,area:a,data}).map(t=>t.spec.name)
-    expect(names('moed','exam')).toEqual(['exam_comparison','draft_document'])
-    expect(names('moed','education')).toEqual(['education_summary','draft_document'])
-    expect(names('moev','lesson')).toEqual(['progression_summary','loss_reasons','draft_document'])
+    expect(names('moed','exam')).toEqual(['exam_comparison','education_summary','draft_document'])
+    expect(names('moed','education')).toEqual(names('moed','exam'))
+    expect(names('moev','lesson')).toEqual(['progression_summary','loss_reasons','lesson_checklist','draft_document'])
+  })
+  it('answers every built-in prompt offline, without talking about setup',async()=>{
+    const assistant=createAssistant({model:createLocalProvider(),data:()=>data,guidance:()=>[]})
+    const ask=(workspace:'moev'|'moed',area:'lesson'|'exam'|'education',instruction:string)=>assistant.draft({workspace,area,task:'chat',instruction,context:''})
+    const cases:[ 'moev'|'moed','lesson'|'exam'|'education',string,string][]=[
+      ['moev','lesson','What are the main reasons fruit didn’t progress, and which group is most affected?','loss_reasons'],
+      ['moev','lesson','Summarise EV progression for each group and the whole church.','progression_summary'],
+      ['moev','lesson','What makes a strong BB lesson response? Give me a short checklist.','lesson_checklist'],
+      ['moev','lesson','Using the BB checklist, give the teacher short, kind feedback on this lesson response and one next step:\n\nToday we aimed to understand grace. Sam explained grace in his own words. We will meet Thursday.','lesson_checklist'],
+      ['moed','exam','Compare this week’s exam participation and scores with last week, including in-person and online, and suggest next actions.','exam_comparison'],
+      ['moed','exam','How is attendance this week?','education_summary'],
+      ['moed','education','How are attendance and assignment submission trending?','education_summary'],
+      ['moed','exam','Write a weekly exam report document I can share with the team.','exam_comparison'],
+    ]
+    for(const [w,a,q,tool] of cases){
+      const reply=await ask(w,a,q)
+      expect(reply.steps?.[0].tool,q).toBe(tool)
+      expect(reply.text).not.toMatch(/model|offline|demo|connect/i)
+    }
+    const doc=await ask('moed','exam','Write a weekly exam report document I can share with the team.')
+    expect(doc.artifacts?.[0]).toMatchObject({kind:'document'})
+    const fb=await ask('moev','lesson',cases[3][2])
+    expect(fb.text).toContain('Sam explained grace in his own words.')
+    const other=await ask('moed','exam','Tell me a joke')
+    expect(other.text).toMatch(/^I can help with/)
   })
   it('returns small, finished figures rather than rows',async()=>{
     const [exam]=createMinistryTools({workspace:'moed',area:'exam',data})

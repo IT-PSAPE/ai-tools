@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react'
-import {Bar,Button,Delta,Download,EmptyState,MessageSquare,Stat,Upload} from '@psape/ui'
+import {Bar,BookOpen,Button,Delta,Download,EmptyState,MessageSquare,Stat,Upload} from '@psape/ui'
 import {demoEducation,educationRows,educationSummary,type EducationRow} from '@psape/domain'
 import {CsvDialog,dateLabel,exportWord,PageAlert,parseCsv,pct} from './workflow-utils'
 
@@ -14,6 +14,7 @@ export function Education({rows,setRows,onAsk,header}:{rows:EducationRow[];setRo
   const [before,now]=summary.weeks.length===2?summary.weeks:[undefined,summary.weeks[0]]
   const previous=(cohort:string)=>before?.cohorts.find(c=>c.cohort===cohort)
   const diff=(a:number|null,b:number|null|undefined)=>a===null||b===null||b===undefined?null:Math.round((a-b)*10)/10
+  const lowest=now?.cohorts.filter(c=>c.attendance!==null).sort((a,b)=>(a.attendance??0)-(b.attendance??0))[0]
   const report=()=>{
     if(!now)return
     const lines=['DRAFT · Requires lead review',`Week of ${dateLabel(now.week)}`+(before?` compared with ${dateLabel(before.week)}`:''),'',
@@ -31,11 +32,11 @@ export function Education({rows,setRows,onAsk,header}:{rows:EducationRow[];setRo
     {error&&<PageAlert onDismiss={()=>setError('')}>{error}</PageAlert>}
     <div className="work-body narrow">
       {now?<>
-        <p className="work-lede">Week of {dateLabel(now.week)}{before&&<> compared with {dateLabel(before.week)}</>}</p>
+        <div className="work-intro"><h2>Week of {dateLabel(now.week)}</h2><p>{before?<>Compared with the week of {dateLabel(before.week)}</>:'Import a second week to see the change.'}</p></div>
         <div className="ui-card stat-row">
           <Stat label="Attendance" value={pct(now.attendance)} delta={summary.attendanceChange}/>
           <Stat label="Assignments submitted" value={pct(now.submission)} delta={summary.submissionChange}/>
-          <Stat label="Classes" value={String(now.cohorts.length)} note={rows.length+' rows of data'}/>
+          {lowest&&<Stat label="Lowest attendance" value={lowest.cohort} note={pct(lowest.attendance)+' attended'}/>}
         </div>
         <div className="ui-card">
           <div className="card-head"><h2>By class</h2></div>
@@ -48,7 +49,7 @@ export function Education({rows,setRows,onAsk,header}:{rows:EducationRow[];setRo
             </tr>})}</tbody>
           </table></div>
         </div>
-      </>:<div className="ui-card"><EmptyState title="No education data yet" action={<Button onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/>Import data</Button>}>Import attendance and assignment counts for each class to see this week’s rates.</EmptyState></div>}
+      </>:<div className="ui-card"><EmptyState icon={<BookOpen size={22}/>} title="No education data yet" action={<Button onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/>Import data</Button>}>Import attendance and assignment counts for each class to see this week’s rates.</EmptyState></div>}
     </div>
     <CsvDialog open={importing} title="Import education data" columns={columns} current={toCsv(rows)} sample={demoEducation}
       onApply={csv=>{setRows(parseCsv(csv,educationRows));setError('')}} onClose={()=>setImporting(false)}/>

@@ -2,7 +2,7 @@ import {cloneElement,useEffect,useId,useRef,useState,type ComponentPropsWithoutR
 import {Dialog} from '@base-ui/react/dialog'
 import {Menu} from '@base-ui/react/menu'
 import {Popover} from '@base-ui/react/popover'
-import {ArrowDown,ArrowUp,Minus} from 'lucide-react'
+import {ArrowDown,ArrowUp,CircleAlert as AlertIcon,Minus,TriangleAlert} from 'lucide-react'
 import './theme.css'
 
 export {Dialog,Menu,Popover}
@@ -31,8 +31,8 @@ export function Input(props:ComponentPropsWithRef<'input'>){return <input {...pr
 export function TextArea(props:ComponentPropsWithRef<'textarea'>){return <textarea {...props} className={'ui-input'+(props.className?' '+props.className:'')}/>}
 export function Select(props:ComponentPropsWithRef<'select'>){return <select {...props} className={'ui-input'+(props.className?' '+props.className:'')}/>}
 export function Badge({tone,children}:{tone?:'accent'|'highlight'|'warn';children:ReactNode}){return <span className="ui-badge" data-tone={tone}>{children}</span>}
-export function Alert({tone,children}:{tone?:'danger';children:ReactNode}){return <p role="alert" className="ui-alert" data-tone={tone}>{children}</p>}
-export function EmptyState({title,children,action}:{title:string;children?:ReactNode;action?:ReactNode}){return <div className="ui-empty"><strong>{title}</strong>{children&&<p>{children}</p>}{action}</div>}
+export function Alert({tone,children}:{tone?:'danger';children:ReactNode}){const Icon=tone==='danger'?AlertIcon:TriangleAlert;return <p role="alert" className="ui-alert" data-tone={tone}><Icon size={16} aria-hidden/><span>{children}</span></p>}
+export function EmptyState({title,children,action,icon}:{title:string;children?:ReactNode;action?:ReactNode;icon?:ReactNode}){return <div className="ui-empty">{icon&&<span className="ui-empty-icon" aria-hidden>{icon}</span>}<strong>{title}</strong>{children&&<p>{children}</p>}{action}</div>}
 
 /** Single-choice control with radio semantics. */
 export function Segmented<T extends string>({label,value,options,onChange}:{label:string;value:T|undefined;options:{value:T;label:string}[];onChange:(value:T)=>void}){

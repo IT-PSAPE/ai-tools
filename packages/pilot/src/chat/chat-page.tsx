@@ -3,7 +3,7 @@ import {Brain,Button,ChartNoAxesCombined,Check,ChevronDown,ClipboardCheck,Compos
 import {localPreview,type Area,type Artifact,type DraftProvider} from '@psape/ai'
 import {areaLabel,type Thread,type Turn} from './conversations'
 import {RichText} from './rich-text'
-import {exportWord} from '../workspaces/workflow-utils'
+import {exportWord,PageAlert} from '../workspaces/workflow-utils'
 import {BrandMark} from '../navigation'
 
 // Replies keep running when the page closes, and unsent text is kept per chat, for as long as the tab is open.
@@ -15,6 +15,9 @@ const suggestions={
  moed:[{label:'Compare exam weeks',area:'exam' as Area,text:'Compare this week’s exam participation and scores with last week, including in-person and online, and suggest next actions.',Icon:ChartNoAxesCombined},{label:'Attendance and assignments',area:'education' as Area,text:'How are attendance and assignment submission trending?',Icon:BookOpen},{label:'Draft an exam update',area:'exam' as Area,text:'Write a weekly exam report document I can share with the team.',Icon:FileText}]
 }
 export type SaveFeedback=(turn:Turn,kind:'example'|'correction',correction?:string)=>void
+const phrases:Record<string,string>={'Exam comparison':'checked exam figures','Education summary':'checked attendance and assignments','Progression summary':'checked progression figures',
+ 'Reasons fruit didn’t progress':'checked why fruit didn’t progress','BB lesson checklist':'checked the BB checklist','Word document':'drafted a Word document','Approved guidance':'read approved guidance'}
+const stepSummary=(labels:string[])=>{const p=[...new Set(labels.map(l=>phrases[l]??l.toLowerCase()))];const t=p.length>1?p.slice(0,-1).join(', ')+' and '+p.at(-1):p[0];return t[0].toUpperCase()+t.slice(1)}
 const documentText=(d:Artifact)=>d.sections.map(s=>s.heading+'\n'+s.body).join('\n\n')
 
 export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImages,setArea,onTurn,onFinish,provider=localPreview,timeoutMs=8000,onFeedback,initialPrompt=''}:{
@@ -63,25 +66,21 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
  const stop=()=>{if(live)running.get(live.id)?.cancel()}
  const isMoed=thread.workspace==='moed'
 
- const tools=<>
-  <Menu.Root>
-   <Menu.Trigger className="ui-icon-btn" aria-label="Add" title="Add"><Plus size={19} aria-hidden/></Menu.Trigger>
-   <MenuPopup side="top">
-    <MenuItem onClick={onImages}><ImageIcon size={16} aria-hidden/>Create an image</MenuItem>
-    <MenuItem onClick={onMemory}><Brain size={16} aria-hidden/>Memory and guidance</MenuItem>
-   </MenuPopup>
-  </Menu.Root>
-  {isMoed&&empty&&<Menu.Root>
-   <Menu.Trigger className="ui-chip" aria-label={'Chat area: '+areaLabel[thread.area]}>{areaLabel[thread.area]}<ChevronDown size={14} aria-hidden/></Menu.Trigger>
-   <MenuPopup side="top">
-    <div className="ui-menu-label">What is this chat about?</div>
-    {(['exam','education'] as Area[]).map(a=><MenuItem key={a} onClick={()=>setArea(a)}>{a==='exam'?<ChartNoAxesCombined size={16} aria-hidden/>:<BookOpen size={16} aria-hidden/>}{areaLabel[a]}{thread.area===a&&<Check size={15} className="ui-menu-check" aria-hidden/>}</MenuItem>)}
-   </MenuPopup>
-  </Menu.Root>}
-  {memoryTitles.length>0&&<button type="button" className="ui-chip" data-active="true" onClick={onMemory} title={memoryTitles.join(' · ')} aria-label={'Approved memory in use: '+memoryTitles.join(', ')}>
-   <Brain size={14} aria-hidden/>{memoryTitles.length} in memory
-  </button>}
- </>
+ const tools=<Menu.Root>
+  <Menu.Trigger className="ui-icon-btn" aria-label="Add" title="Add"><Plus size={19} aria-hidden/></Menu.Trigger>
+  <MenuPopup side="top">
+   <MenuItem onClick={onImages}><ImageIcon size={16} aria-hidden/>Create an image</MenuItem>
+   <MenuItem onClick={onMemory} title={memoryTitles.join(' · ')||undefined}><Brain size={16} aria-hidden/>Memory and guidance{memoryTitles.length>0&&<span className="menu-meta">{memoryTitles.length} in use</span>}</MenuItem>
+   {isMoed&&<>
+    <Menu.Separator className="ui-menu-sep"/>
+    <Menu.Group><Menu.GroupLabel className="ui-menu-label">Topic for memory and guidance</Menu.GroupLabel>
+     <Menu.RadioGroup value={thread.area} onValueChange={v=>setArea(v as Area)}>
+      {(['exam','education'] as Area[]).map(a=><Menu.RadioItem key={a} value={a} className="ui-menu-item">{a==='exam'?<ChartNoAxesCombined size={16} aria-hidden/>:<BookOpen size={16} aria-hidden/>}{areaLabel[a]}<Menu.RadioItemIndicator className="ui-menu-check"><Check size={15} aria-hidden/></Menu.RadioItemIndicator></Menu.RadioItem>)}
+     </Menu.RadioGroup>
+    </Menu.Group>
+   </>}
+  </MenuPopup>
+ </Menu.Root>
  const composer=<Composer.Root onSubmit={e=>{e.preventDefault();void draft(prompt.trim())}}>
   <Composer.Input ref={input} aria-label="Message" placeholder={'Ask '+(isMoed?'MOED':'MoEV')+' anything'} value={prompt} maxLength={2000} onChange={e=>setPrompt(e.target.value)}/>
   <Composer.Bar tools={tools}>{live?<button type="button" className="ui-send" aria-label="Stop reply" title="Stop reply" onClick={stop}><Square size={13} fill="currentColor" aria-hidden/></button>
@@ -102,10 +101,10 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
       <p className="user-bubble">{t.prompt}</p>
       {t.response&&<div className="reply">
        {t.steps&&t.steps.length>0&&<details className="reply-steps">
-        <summary><Wrench size={14} aria-hidden/>Used {t.steps.length===1?t.steps[0].label.toLowerCase():t.steps.length+' tools'}<ChevronDown size={14} aria-hidden className="reply-steps-chevron"/></summary>
+        <summary><Wrench size={14} aria-hidden/>{stepSummary(t.steps.map(s=>s.label))}<ChevronDown size={14} aria-hidden className="reply-steps-chevron"/></summary>
         <ul>
          {t.steps.map((s,i)=><li key={i} data-ok={s.ok}>{s.label}{s.ok?'':' (failed)'}</li>)}
-         {t.guidance&&t.guidance.length>0&&<li>Read {t.guidance.length} approved memory {t.guidance.length===1?'item':'items'}: {t.guidance.join(', ')}</li>}
+         {t.guidance&&t.guidance.length>0&&<li>Followed approved memory: {t.guidance.join(', ')}</li>}
         </ul>
        </details>}
        <RichText text={t.response}/>
@@ -132,11 +131,10 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
       {t.failed&&<div className="reply-failed" role="status">{t.stopped?'You stopped this reply.':'The reply didn’t finish.'} <Button variant="secondary" size="sm" onClick={()=>void draft(t.prompt,t)}>Retry</Button></div>}
      </li>)}
     </ol>
-    {docError&&<p role="alert" className="ui-alert">{docError}</p>}
     <div ref={end}/>
     <p className="sr-only" aria-live="polite">{announce}</p>
    </div></div>
-   <div className="canvas-dock"><div className="column">{composer}</div></div>
+   <div className="canvas-dock"><div className="column">{docError&&<PageAlert onDismiss={()=>setDocError('')}>{docError}</PageAlert>}{composer}</div></div>
   </>}
  </section>
 }

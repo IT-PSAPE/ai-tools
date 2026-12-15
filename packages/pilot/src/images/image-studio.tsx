@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {BrandMark} from '../navigation'
-import {Button,Check,Composer,ConfirmDialog,Dialog,Download,Field,IconButton,Menu,MenuItem,MenuPopup,Popover,RectangleHorizontal,RectangleVertical,Square,TextArea,Trash2,Upload,Wand2,X} from '@psape/ui'
+import {Button,Check,Composer,ConfirmDialog,Dialog,Download,Field,IconButton,Menu,MenuItem,MenuPopup,Plus,Popover,RectangleHorizontal,RectangleVertical,Square,TextArea,Trash2,Upload,Wand2,X} from '@psape/ui'
 import type {Workspace} from '@psape/domain'
 import type {Aspect,ImageTrial} from './history'
+import {PageAlert} from '../workspaces/workflow-utils'
 
 const formats={square:{title:'Square',ratio:'1:1',w:900,h:900,Icon:Square},portrait:{title:'Portrait',ratio:'4:5',w:800,h:1000,Icon:RectangleVertical},wide:{title:'Landscape',ratio:'16:9',w:1280,h:720,Icon:RectangleHorizontal}} as const
 const starters=[
@@ -72,8 +73,19 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
   setSelected(null)
  }
  const Format=formats[aspect].Icon
- const styled=!!(style.trim()||reference)
- const tools=<>
+  const tools=<>
+  <input ref={picker} hidden tabIndex={-1} type="file" aria-label="Reference image file" accept={types.join(',')} onChange={e=>{
+   const file=e.target.files?.[0];e.target.value=''
+   if(!file)return
+   if(!types.includes(file.type)||file.size>8*1024*1024){setReferenceNote('Choose a PNG, JPEG or WebP image up to 8 MB.');return}
+   setReferenceNote('');setReference({name:file.name,url:URL.createObjectURL(file)})
+  }}/>
+  <Menu.Root>
+   <Menu.Trigger className="ui-icon-btn" aria-label="Add" title="Add"><Plus size={19} aria-hidden/></Menu.Trigger>
+   <MenuPopup side="top">
+    <MenuItem onClick={()=>picker.current?.click()}><Upload size={16} aria-hidden/>{reference?'Replace reference image':'Add a reference image'}</MenuItem>
+   </MenuPopup>
+  </Menu.Root>
   <Menu.Root>
    <Menu.Trigger className="ui-chip" aria-label={'Aspect ratio: '+formats[aspect].title}><Format size={14} aria-hidden/>{formats[aspect].ratio}</Menu.Trigger>
    <MenuPopup side="top">
@@ -82,36 +94,28 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
    </MenuPopup>
   </Menu.Root>
   <Popover.Root>
-   <Popover.Trigger className="ui-chip" data-active={styled||undefined} aria-label={styled?'Style and reference (set)':'Style and reference'}><Wand2 size={14} aria-hidden/>Style</Popover.Trigger>
+   <Popover.Trigger className="ui-chip" data-active={style.trim()?true:undefined} aria-label={style.trim()?'Style (set)':'Style'}><Wand2 size={14} aria-hidden/>Style</Popover.Trigger>
    <Popover.Portal><Popover.Positioner side="top" align="start" sideOffset={8} className="ui-positioner"><Popover.Popup className="ui-popover style-popover">
-    <Popover.Title className="popover-title">Style and reference</Popover.Title>
-    <Field label="Style direction"><TextArea maxLength={350} rows={3} placeholder="Soft grain, warm light, paper cut-outs…" value={style} onChange={e=>setStyle(e.target.value)}/></Field>
-    <div className="ui-field"><span className="ui-field-label">Reference image</span>
-     <input ref={picker} hidden tabIndex={-1} type="file" aria-label="Reference image file" accept={types.join(',')} onChange={e=>{
-      const file=e.target.files?.[0];e.target.value=''
-      if(!file)return
-      if(!types.includes(file.type)||file.size>8*1024*1024){setReferenceNote('Choose a PNG, JPEG or WebP up to 8 MB.');return}
-      setReferenceNote('');setReference({name:file.name,url:URL.createObjectURL(file)})
-     }}/>
-     {reference?<div className="ref-row"><img src={reference.url} alt=""/><span title={reference.name}>{reference.name}</span>
-      <IconButton size="sm" label="Remove reference image" onClick={()=>{setReference(null);setReferenceNote('')}}><X size={15} aria-hidden/></IconButton></div>
-     :<Button variant="secondary" size="sm" onClick={()=>picker.current?.click()}><Upload size={14} aria-hidden/>Add reference</Button>}
-    </div>
+    <Popover.Title className="popover-title">Style direction</Popover.Title>
+    <Field label="Describe the look" hint="Used for every image until you clear it."><TextArea maxLength={350} rows={3} placeholder="Soft grain, warm light, paper cut-outs…" value={style} onChange={e=>setStyle(e.target.value)}/></Field>
+    {style.trim()&&<Button variant="ghost" size="sm" onClick={()=>setStyle('')}>Clear style</Button>}
    </Popover.Popup></Popover.Positioner></Popover.Portal>
   </Popover.Root>
+  {reference&&<span className="ui-chip attachment" title={reference.name}><img src={reference.url} alt=""/><span className="attachment-name">{reference.name}</span>
+   <button type="button" className="attachment-remove" aria-label="Remove reference image" onClick={()=>{setReference(null);setReferenceNote('')}}><X size={13} aria-hidden/></button></span>}
  </>
  const composer=<Composer.Root onSubmit={e=>{e.preventDefault();create()}}>
   <Composer.Input ref={input} aria-label="Describe your image" value={prompt} maxLength={700} placeholder="Describe the image you want" onChange={e=>setPrompt(e.target.value)}/>
   <Composer.Bar tools={tools}><Composer.Send label="Create image" disabled={!prompt.trim()||pending}/></Composer.Bar>
  </Composer.Root>
- const notes=<>{referenceNote&&<p className="composer-note" role="status">{referenceNote}</p>}{!historySaved&&<p className="composer-note" role="alert">Image history couldn’t be saved in this browser.</p>}</>
+ const notes=<>{referenceNote&&<PageAlert tone="warn" onDismiss={()=>setReferenceNote('')}>{referenceNote}</PageAlert>}{!historySaved&&<PageAlert tone="warn">Your images couldn’t be saved in this browser, so they’ll be gone when you close it.</PageAlert>}</>
 
  return <section className="canvas" aria-label="Images" data-empty={images.length===0||undefined}>
   {header}
   {images.length===0?<div className="canvas-hero">
    <BrandMark workspace={workspace} size={44}/>
    <h1>What would you like to make?</h1>
-   {composer}{notes}
+   {notes}{composer}
    <div className="starters">{starters.map((idea,i)=><button type="button" className="starter" key={idea.label} onClick={()=>prefill(idea.prompt,idea.aspect)}>
     <img src={sampleArtwork(workspace,idea.aspect,i)} alt=""/><span>{idea.label}</span>
    </button>)}</div>
@@ -122,7 +126,7 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
       <img src={art(item)} alt="" loading="lazy"/><span className="tile-caption">{item.prompt}</span>
      </button>)}
    </div></div>
-   <div className="canvas-dock"><div className="column">{composer}{notes}</div></div>
+   <div className="canvas-dock"><div className="column">{notes}{composer}</div></div>
   </>}
   <p className="sr-only" aria-live="polite">{ready}</p>
   <Dialog.Root open={Boolean(selected)} onOpenChange={open=>{if(!open)setSelected(null)}}>
