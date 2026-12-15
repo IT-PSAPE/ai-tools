@@ -7,8 +7,12 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
     "@psape/pilot": "*",
     "react": "^19",
     "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@psape/server": "*"
   }
 }

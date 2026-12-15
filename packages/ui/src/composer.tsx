@@ -1,17 +1,37 @@
-import type { ComponentPropsWithRef, ComponentPropsWithoutRef } from 'react'
-import { Button } from '@base-ui/react/button'
-import { ArrowUp } from 'lucide-react'
+import {forwardRef,useCallback,useLayoutEffect,useRef,type ComponentPropsWithoutRef,type ComponentPropsWithRef,type ReactNode} from 'react'
+import {ArrowUp} from 'lucide-react'
 
-function Root(props:ComponentPropsWithoutRef<'form'>) {
-  return <form {...props} className="composer rounded-[28px] border border-neutral-300 bg-white px-4 pb-2 pt-3 shadow-[0_3px_12px_#00000008]"/>
+/**
+ * The one composer, used by chat and by Images. Both get the same frame, the same text area,
+ * the same toolbar and the same send button; only the tools on the left differ.
+ */
+function Root({className,...props}:ComponentPropsWithoutRef<'form'>) {
+  return <form {...props} className={'ui-composer'+(className?' '+className:'')}/>
 }
-function Input(props:ComponentPropsWithRef<'textarea'>) {
-  return <textarea {...props} rows={2} className="block w-full resize-none bg-transparent px-1 text-[16px] outline-none placeholder:text-neutral-500 focus-visible:outline-none"/>
+/** Grows with its content up to a limit, then scrolls. Enter sends; Shift+Enter adds a line. On touch keyboards Enter adds a line and the button sends. */
+const touch=()=>typeof matchMedia==='function'&&matchMedia('(hover: none) and (pointer: coarse)').matches
+const Input=forwardRef<HTMLTextAreaElement,ComponentPropsWithRef<'textarea'>>(function Input({onKeyDown,value,...props},outer){
+  const inner=useRef<HTMLTextAreaElement|null>(null)
+  const set=useCallback((el:HTMLTextAreaElement|null)=>{
+    inner.current=el
+    if(typeof outer==='function')outer(el);else if(outer)outer.current=el
+  },[outer])
+  useLayoutEffect(()=>{
+    const el=inner.current
+    if(!el||!el.style)return
+    el.style.height='auto'
+    if(el.scrollHeight)el.style.height=Math.min(el.scrollHeight,200)+'px'
+  },[value])
+  return <textarea ref={set} rows={1} value={value} {...props} onKeyDown={e=>{
+    onKeyDown?.(e)
+    if(e.defaultPrevented)return
+    if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!touch()){e.preventDefault();e.currentTarget.form?.requestSubmit()}
+  }}/>
+})
+function Bar({tools,children}:{tools?:ReactNode;children?:ReactNode}) {
+  return <div className="ui-composer-bar"><div className="ui-composer-tools">{tools}</div>{children}</div>
 }
-function Toolbar(props:ComponentPropsWithoutRef<'div'>) {
-  return <div {...props} className="mt-2 flex min-h-9 items-center justify-between gap-2"/>
+function Send({label='Send message',...props}:Omit<ComponentPropsWithoutRef<'button'>,'type'>&{label?:string}) {
+  return <button {...props} type="submit" aria-label={label} title={label} className="ui-send"><ArrowUp aria-hidden size={18} strokeWidth={2.2}/></button>
 }
-function Send(props:ComponentPropsWithoutRef<typeof Button>) {
-  return <Button {...props} type="submit" aria-label="Send message" className="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-900 text-white disabled:bg-neutral-200 disabled:text-neutral-500"><ArrowUp aria-hidden size={19}/></Button>
-}
-export const Composer={Root,Input,Toolbar,Send}
+export const Composer={Root,Input,Bar,Send}
