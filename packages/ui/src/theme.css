@@ -67,6 +67,7 @@ html,body{background:var(--bg);color:var(--ink);font-family:var(--font);font-siz
 .ui-btn[data-variant=secondary]{background:var(--surface);color:var(--ink);border-color:var(--line-strong)}
 .ui-btn[data-variant=secondary]:hover:not(:disabled){background:var(--sunken)}
 .ui-btn[data-variant=secondary][aria-pressed=true]{background:var(--accent-soft);border-color:transparent;color:var(--accent-text)}
+.ui-btn[data-variant=secondary][aria-pressed=true]:hover:not(:disabled){background:color-mix(in srgb,var(--accent-soft) 80%,var(--accent))}
 .ui-btn[data-variant=ghost]{color:var(--ink-2)}
 .ui-btn[data-variant=ghost]:hover:not(:disabled){background:var(--hover);color:var(--ink)}
 .ui-btn[data-variant=danger]{background:var(--danger);color:#fff}
@@ -96,6 +97,7 @@ html,body{background:var(--bg);color:var(--ink);font-family:var(--font);font-siz
 .ui-chip:hover,.ui-chip[data-popup-open]{background:var(--sunken);color:var(--ink)}
 .ui-chip:disabled{opacity:.5;cursor:not-allowed;background:var(--surface)}
 .ui-chip[data-active=true]{background:var(--accent-soft);border-color:transparent;color:var(--accent-text)}
+.ui-chip[data-active=true]:hover{background:color-mix(in srgb,var(--accent-soft) 80%,var(--accent))}
 .ui-chip svg{flex:none}
 
 /* ---------- Menus and popovers ---------- */
@@ -134,6 +136,7 @@ select.ui-input{appearance:none;padding-right:34px;background-image:url("data:im
 .ui-input:hover{border-color:color-mix(in srgb,var(--ink-3) 50%,var(--line-strong))}
 .ui-input:focus{outline:none;border-color:var(--accent);box-shadow:var(--focus)}
 .ui-input:focus-visible{outline:none}
+.ui-input[aria-invalid=true]:focus{border-color:var(--warn-text);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn-text) 22%,transparent)}
 .ui-input::placeholder{color:var(--ink-3)}
 
 /* ---------- Segmented control ---------- */

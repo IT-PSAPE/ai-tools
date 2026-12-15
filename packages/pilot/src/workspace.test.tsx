@@ -318,3 +318,31 @@ it('goes back to the memory list when Memory is chosen again, asking first about
  expect(await screen.findByRole('button',{name:'Add memory'})).toBeTruthy()
  expect(screen.queryByLabelText('Title')).toBeNull()
 })
+
+it('lets the lesson response be edited and put back without losing the scores',async()=>{
+ const user=userEvent.setup()
+ render(<App workspace="moev"/>)
+ await user.click(screen.getByRole('button',{name:'BB feedback'}))
+ await user.click(await screen.findByRole('button',{name:'Use a sample response'}))
+ await user.click(screen.getByRole('button',{name:'Suggest scores'}))
+ await waitFor(()=>expect(document.querySelectorAll('.lesson-text mark').length).toBeGreaterThan(0))
+ await user.click(screen.getByRole('button',{name:'Edit response'}))
+ await user.click(screen.getByRole('button',{name:'Done editing'}))
+ expect(document.querySelectorAll('.lesson-text mark').length).toBeGreaterThan(0)
+ expect(screen.queryByRole('alertdialog')).toBeNull()
+})
+
+it('keeps a table edit and the table view after leaving the workbook',async()=>{
+ const user=userEvent.setup()
+ render(<App workspace="moed"/>)
+ await user.click(screen.getByRole('button',{name:'Exam workbook'}))
+ await user.click(await screen.findByRole('radio',{name:'Table'}))
+ const cell=(screen.getAllByRole('textbox',{name:/, row 1$/}) as HTMLInputElement[]).find(c=>c.inputMode==='decimal')!
+ const name=cell.getAttribute('aria-label')!
+ const next=String(Number(cell.value)+1)
+ fireEvent.change(cell,{target:{value:next}})
+ await user.click(screen.getByRole('button',{name:'Education'}))
+ await user.click(screen.getByRole('button',{name:'Exam workbook'}))
+ expect((await screen.findByRole('radio',{name:'Table'})).getAttribute('aria-checked')).toBe('true')
+ expect((screen.getByRole('textbox',{name}) as HTMLInputElement).value).toBe(next)
+})

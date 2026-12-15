@@ -3,7 +3,7 @@ import {demoEducation,educationRows,type EducationRow,type Workspace} from '@psa
 import {createAssistant,createLocalProvider,createProxyProvider,proxyStatus,type Area,type ModelProvider} from '@psape/ai'
 import {Button,CircleAlert,EmptyState} from '@psape/ui'
 import {AppShell,PageHeader,toolLabels,type ProjectAction,type ShellProfile,type View} from './navigation'
-import {ChatPage} from './chat/chat-page'
+import {ChatPage,stopReplies} from './chat/chat-page'
 import {applyThreadAction,loadChats,loadProjects,makeThread,saveChats,saveProjects,type Project,type Thread,type ThreadAction,type Turn} from './chat/conversations'
 import {asGuidance,eligible,feedbackDraft,loadMemory,storageKey,type MemoryRecord} from './memory/model'
 import {loadImagesHistory,saveImagesHistory,type ImageTrial} from './images/history'
@@ -130,6 +130,7 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
  }
  const approved=eligible(memory,current.area)
  const threadAction=(id:string,action:ThreadAction)=>{
+  if(action.type==='delete')stopReplies(threads.find(t=>t.id===id)?.turns.map(t=>t.id)??[])
   if(action.type==='delete'&&id===current.id){
    // Deleting the open chat starts a fresh one rather than opening an older chat.
    const fresh=makeThread(workspace,current.area)

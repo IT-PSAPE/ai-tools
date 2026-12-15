@@ -9,6 +9,8 @@ import {BrandMark} from '../navigation'
 // Replies keep running when the page closes, and unsent text is kept per chat, for as long as the tab is open.
 const running=new Map<string,{cancel:()=>void}>()
 const drafts=new Map<string,string>()
+/** Stop any reply still running for these turns, used when their chat is deleted. */
+export function stopReplies(turnIds:string[]){for(const id of turnIds)running.get(id)?.cancel()}
 
 const suggestions={
  moev:[{label:'Why fruit didn’t progress',text:'What are the main reasons fruit didn’t progress, and which group is most affected?',Icon:ChartNoAxesCombined},{label:'Progression by group',text:'Summarise EV progression for each group and the whole church.',Icon:ChartNoAxesCombined},{label:'Review a BB lesson',text:'What makes a strong BB lesson response? Give me a short checklist.',Icon:ClipboardCheck}],

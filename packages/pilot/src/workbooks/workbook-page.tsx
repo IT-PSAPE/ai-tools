@@ -6,6 +6,7 @@ import {EntryError,readDate,readMode,type Workspace} from '@psape/domain'
 import {columns,headings,label,sheets,validated,type Value} from './model'
 import {dateLabel,exportWord,PageAlert,pct} from '../workspaces/workflow-utils'
 import {EntryTable,blank,type Problem} from '../entry-table'
+import {loadLocal,saveLocal} from '../local-data'
 
 export type WorkbookSnapshot=ComponentProps<typeof Workbook>['data']
 type Data=WorkbookSnapshot
@@ -75,7 +76,7 @@ async function downloadXlsx(app:Workspace,rows:Value[][]){
 const tableColumns=(app:Workspace)=>columns(app).map((key,i)=>({key,label:headings(app)[i],kind:key==='week'?'date' as const:key==='mode'?'mode' as const:(app==='moed'?i>=2:i>=1)?'number' as const:'text' as const}))
 export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,snapshot,header,onAsk,onReset}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;draft?:EntryDraft|null;onDraft?:(draft:EntryDraft|null)=>void;snapshot:MutableRefObject<Data|undefined>;header:(actions:ReactNode)=>ReactNode;onAsk:(prompt:string)=>void;onReset:()=>void}){
  const [source,setSource]=useState(()=>snapshot.current?restore(snapshot.current):initial(workspace,draft?.view==='sheet'?draft.rows:entryRows))
- const [view,setView]=useState<'sheet'|'table'>(()=>draft?draft.view:window.matchMedia('(max-width: 900px)').matches?'table':'sheet')
+ const [view,setView]=useState<'sheet'|'table'>(()=>draft?draft.view:loadLocal('workbook-view',workspace,(v):v is 'sheet'|'table'=>v==='sheet'||v==='table',()=>window.matchMedia('(max-width: 900px)').matches?'table':'sheet'))
  const [tableRows,setTableRows]=useState<Value[][]>(draft?.view==='table'?draft.rows:entryRows)
  const [analysis,showAnalysis]=useState(()=>!window.matchMedia('(max-width: 900px)').matches)
  const [resetting,setResetting]=useState(false)
@@ -112,7 +113,8 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    }
  }
  const editTable=(rows:Value[][])=>{
-   setTableRows(rows)
+   // The table now holds the entries, so a sheet kept from earlier can't bring older values back.
+   setTableRows(rows);snapshot.current=undefined
    const filled=rows.map((row,i)=>({row,i})).filter(({row})=>!blank(row))
    try{const entries=filled.map(f=>f.row);validated(workspace,entries);const key=JSON.stringify(entries);if(key!==latestValid.current){latestValid.current=key;onApply(entries)};setProblem(null);onDraft?.(filled.length<rows.length?{rows,view:'table'}:null)}
    catch(e){setProblem(problemOf(e,n=>(filled[n-1]?.i??n-1)+1));onDraft?.({rows,view:'table'})}
@@ -131,6 +133,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    }
    setView(next)
  }
+ useEffect(()=>{saveLocal('workbook-view',workspace,view)},[workspace,view])
  // Reopening with a saved draft shows its problem straight away.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  useEffect(()=>{if(draft?.view==='table')editTable(draft.rows);else if(draft)update(source)},[])
@@ -146,6 +149,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
     :['DRAFT · Requires lead review',...report.rows.map(g=>g.group+': '+g.progressed+' of '+g.entered+' progressed ('+pct(g.rate)+').')]
    void exportWord(report.kind==='exam'?'MOED exam report':'MoEV progression report',lines.join('\n')).catch(()=>setExportError('The report couldn’t be downloaded. Try again.'))
  }
+ const viewSwitch=<Segmented label="Entry view" value={view} onChange={switchView} options={[{value:'sheet',label:'Sheet'},{value:'table',label:'Table'}]}/>
  const groups=report.kind==='progress'?report.rows.slice(0,-1):[]
  const all=report.kind==='progress'?report.rows.at(-1):undefined
  const analysisBody=<div className="insight-body">
@@ -169,7 +173,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
  </div>
  return <section className="work workbook" aria-label={label(workspace)}>
    {header(<>
-    <Segmented label="Entry view" value={view} onChange={switchView} options={[{value:'sheet',label:'Sheet'},{value:'table',label:'Table'}]}/>
+    {!small&&viewSwitch}
     <Button variant="ghost" aria-label="Ask about this" onClick={()=>onAsk(report.kind==='exam'?'Compare exam participation and scores for the latest two weeks and suggest next actions.':'Summarise progression for each group and the whole church, and what to look at next.')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
     <Menu.Root>
      <Menu.Trigger className="ui-btn" data-variant="secondary" aria-label="Export" disabled={working}><Download size={15} aria-hidden/><span className="hide-sm">{working?'Exporting…':'Export'}</span><ChevronDown size={14} aria-hidden className="hide-sm"/></Menu.Trigger>
@@ -188,6 +192,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    <ConfirmDialog open={resetting} danger title="Reset the workbook?" confirm="Reset workbook" text="Your entries are replaced with the pilot template. Export the workbook first if you need a copy." onConfirm={onReset} onClose={()=>setResetting(false)}/>
    <div className="workbook-canvas">
     <div className="workbook-main">
+     {small&&<div className="workbook-bar">{viewSwitch}</div>}
      {view==='table'?<EntryTable columns={tableColumns(workspace)} rows={tableRows} onRows={editTable} problem={problem??undefined} maxRows={maxRows}/>:
      <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo','|','bold','italic']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit onChange={update}/></div>}
     </div>

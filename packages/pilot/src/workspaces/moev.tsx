@@ -1,5 +1,5 @@
 import {useState,type Dispatch,type ReactNode,type SetStateAction} from 'react'
-import {Bar,Button,CircleAlert,ClipboardCheck,ConfirmDialog,Download,Input,MessageSquare,PencilLine,RotateCcw,Segmented,TextArea} from '@psape/ui'
+import {Bar,Button,Check,CircleAlert,ClipboardCheck,ConfirmDialog,Download,Input,MessageSquare,PencilLine,RotateCcw,Segmented,TextArea} from '@psape/ui'
 import {pilotRubric,rubricScore,type RubricLevel} from '@psape/domain'
 import {scoreLesson,suggestLessonOffline,type GuidanceItem,type ModelProvider} from '@psape/ai'
 import {exportWord,PageAlert} from './workflow-utils'
@@ -84,6 +84,7 @@ export function LessonFeedback({model,guidance=[],header,review:held,onReview,on
      <h2 id="lesson-title">Lesson response</h2>
      {!editing&&<Button variant="ghost" size="sm" onClick={()=>setEditing(true)}><PencilLine size={14} aria-hidden/>Edit response</Button>}
      {editing&&!lesson&&<Button variant="ghost" size="sm" onClick={()=>setLesson(sample)}>Use a sample response</Button>}
+     {editing&&!!lesson.trim()&&<Button variant="secondary" size="sm" onClick={()=>setEditing(false)}><Check size={14} aria-hidden/>Done editing</Button>}
     </div>
     {editing?<TextArea aria-label="Lesson response" className="lesson-input" value={lesson} placeholder="Paste a de-identified lesson response. Then suggest scores, or score each checklist item yourself." onChange={e=>setLesson(e.target.value)}/>
      :<Highlighted text={lesson} rows={rows}/>}
