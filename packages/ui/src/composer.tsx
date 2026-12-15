@@ -8,7 +8,8 @@ import {ArrowUp} from 'lucide-react'
 function Root({className,...props}:ComponentPropsWithoutRef<'form'>) {
   return <form {...props} className={'ui-composer'+(className?' '+className:'')}/>
 }
-/** Grows with its content up to a limit, then scrolls. Enter sends; Shift+Enter adds a line. */
+/** Grows with its content up to a limit, then scrolls. Enter sends; Shift+Enter adds a line. On touch keyboards Enter adds a line and the button sends. */
+const touch=()=>typeof matchMedia==='function'&&matchMedia('(hover: none) and (pointer: coarse)').matches
 const Input=forwardRef<HTMLTextAreaElement,ComponentPropsWithRef<'textarea'>>(function Input({onKeyDown,value,...props},outer){
   const inner=useRef<HTMLTextAreaElement|null>(null)
   const set=useCallback((el:HTMLTextAreaElement|null)=>{
@@ -24,7 +25,7 @@ const Input=forwardRef<HTMLTextAreaElement,ComponentPropsWithRef<'textarea'>>(fu
   return <textarea ref={set} rows={1} value={value} {...props} onKeyDown={e=>{
     onKeyDown?.(e)
     if(e.defaultPrevented)return
-    if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit()}
+    if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!touch()){e.preventDefault();e.currentTarget.form?.requestSubmit()}
   }}/>
 })
 function Bar({tools,children}:{tools?:ReactNode;children?:ReactNode}) {

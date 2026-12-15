@@ -6,9 +6,13 @@ import {RichText} from './rich-text'
 import {exportWord} from '../workspaces/workflow-utils'
 import {BrandMark} from '../navigation'
 
+// Replies keep running when the page closes, and unsent text is kept per chat, for as long as the tab is open.
+const running=new Map<string,{cancel:()=>void}>()
+const drafts=new Map<string,string>()
+
 const suggestions={
  moev:[{label:'Why fruit didn’t progress',text:'What are the main reasons fruit didn’t progress, and which group is most affected?',Icon:ChartNoAxesCombined},{label:'Progression by group',text:'Summarise EV progression for each group and the whole church.',Icon:ChartNoAxesCombined},{label:'Review a BB lesson',text:'What makes a strong BB lesson response? Give me a short checklist.',Icon:ClipboardCheck}],
- moed:[{label:'Compare exam weeks',text:'Compare this week’s exam participation and scores with last week, including in-person and online, and suggest next actions.',Icon:ChartNoAxesCombined},{label:'Attendance and assignments',text:'How are attendance and assignment submission trending?',Icon:BookOpen},{label:'Draft an exam update',text:'Write a weekly exam report document I can share with the team.',Icon:FileText}]
+ moed:[{label:'Compare exam weeks',area:'exam' as Area,text:'Compare this week’s exam participation and scores with last week, including in-person and online, and suggest next actions.',Icon:ChartNoAxesCombined},{label:'Attendance and assignments',area:'education' as Area,text:'How are attendance and assignment submission trending?',Icon:BookOpen},{label:'Draft an exam update',area:'exam' as Area,text:'Write a weekly exam report document I can share with the team.',Icon:FileText}]
 }
 export type SaveFeedback=(turn:Turn,kind:'example'|'correction',correction?:string)=>void
 const documentText=(d:Artifact)=>d.sections.map(s=>s.heading+'\n'+s.body).join('\n\n')
@@ -17,40 +21,46 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
  thread:Thread;header?:(title:string)=>ReactNode;guidance?:string;memoryTitles:string[];onMemory:()=>void;onImages:()=>void;setArea:(area:Area)=>void;
  onTurn:(turn:Turn)=>void;onFinish:(id:string,update:Partial<Turn>)=>void;provider?:DraftProvider;live?:boolean;modelLabel?:string;timeoutMs?:number;onFeedback?:SaveFeedback;initialPrompt?:string
 }) {
- const [prompt,setPrompt]=useState(initialPrompt)
+ const [prompt,setPromptState]=useState(()=>initialPrompt||drafts.get(thread.id)||'')
+ const setPrompt=(v:string)=>{drafts.set(thread.id,v);setPromptState(v)}
+ const [announce,setAnnounce]=useState('')
  const [pending,setPending]=useState<null|string>(null)
  const [correcting,setCorrecting]=useState('')
  const [copied,setCopied]=useState('')
  const [docError,setDocError]=useState('')
+ const [fixError,setFixError]=useState('')
  const input=useRef<HTMLTextAreaElement>(null)
  const end=useRef<HTMLDivElement>(null)
- const active=useRef<null|{cancel:()=>void}>(null)
- // Leaving the page doesn't stop a reply: it finishes in the background and lands in this chat.
- useEffect(()=>()=>{active.current=null},[])
+ const live=thread.turns.find(t=>running.has(t.id))
+ const mountedRef=useRef(true)
+ useEffect(()=>{mountedRef.current=true;return ()=>{mountedRef.current=false}},[])
  useEffect(()=>{if(initialPrompt)input.current?.focus()},[initialPrompt])
  useEffect(()=>{if(thread.turns.length)end.current?.scrollIntoView?.({block:'end'})},[thread.turns,pending])
  const draft=async (value:string,existing?:Turn)=>{
-   if(!value.trim()||active.current)return
+   if(!value.trim()||live)return
    const id=existing?.id??crypto.randomUUID()
    const before=existing?thread.turns.slice(0,thread.turns.findIndex(t=>t.id===existing.id)):thread.turns
    let handle:ReturnType<typeof setTimeout>|undefined
    let rejectRequest:(reason:Error)=>void=()=>{}
    const interruption=new Promise<never>((_,reject)=>{rejectRequest=reject;handle=setTimeout(()=>reject(Error('timeout')),timeoutMs)})
-   let mounted=true
-   active.current={cancel:()=>{mounted=false;clearTimeout(handle);rejectRequest(Error('cancelled'));onFinish(id,{failed:true})}}
-   if(!existing){onTurn({id,prompt:value});setPrompt('')}else onFinish(id,{failed:false})
+   let stopped=false
+   running.set(id,{cancel:()=>{stopped=true;clearTimeout(handle);rejectRequest(Error('cancelled'));running.delete(id);onFinish(id,{failed:true,stopped:true});if(mountedRef.current)setPending(null)}})
+   if(!existing){onTurn({id,prompt:value});setPrompt('')}else onFinish(id,{failed:false,stopped:false})
    setPending(id)
    try{
      const d=await Promise.race([provider.draft({workspace:thread.workspace,area:thread.area,task:'chat',instruction:value,context:guidance,history:before.map(t=>({prompt:t.prompt,response:t.response}))}),interruption])
-     if(mounted)onFinish(id,{response:d.text,steps:d.steps?.map(s=>({label:s.label,ok:s.ok})),documents:d.artifacts,
+     if(!stopped)onFinish(id,{response:d.text,steps:d.steps?.map(s=>({label:s.label,ok:s.ok})),documents:d.artifacts,
        tokens:d.usage?d.usage.inputTokens+d.usage.outputTokens:undefined,guidance:d.guidanceUsed})
-   }catch{if(mounted)onFinish(id,{failed:true})}
-   finally{clearTimeout(handle);active.current=null;if(mounted)setPending(null)}
+     if(!stopped&&mountedRef.current)setAnnounce('Reply ready')
+   }catch{if(!stopped)onFinish(id,{failed:true})}
+   finally{clearTimeout(handle);running.delete(id);if(mountedRef.current)setPending(null)}
  }
- const copy=(t:Turn)=>{void navigator.clipboard?.writeText(t.response??'').then(()=>{setCopied(t.id);setTimeout(()=>setCopied(c=>c===t.id?'':c),1600)},()=>{})}
+ const copy=(t:Turn)=>{const done=(v:string)=>{setCopied(v);setTimeout(()=>setCopied(c=>c===v?'':c),1800)}
+   if(!navigator.clipboard){done('x'+t.id);return}
+   void navigator.clipboard.writeText(t.response??'').then(()=>done(t.id),()=>done('x'+t.id))}
  const empty=thread.turns.length===0
  const waiting=thread.turns.some(t=>!t.response&&!t.failed)
- const stop=()=>active.current?.cancel()
+ const stop=()=>{if(live)running.get(live.id)?.cancel()}
  const isMoed=thread.workspace==='moed'
 
  const tools=<>
@@ -61,8 +71,8 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
     <MenuItem onClick={onMemory}><Brain size={16} aria-hidden/>Memory and guidance</MenuItem>
    </MenuPopup>
   </Menu.Root>
-  {isMoed&&<Menu.Root>
-   <Menu.Trigger className="ui-chip" disabled={!empty} aria-label={'Chat area: '+areaLabel[thread.area]}>{areaLabel[thread.area]}{empty&&<ChevronDown size={14} aria-hidden/>}</Menu.Trigger>
+  {isMoed&&empty&&<Menu.Root>
+   <Menu.Trigger className="ui-chip" aria-label={'Chat area: '+areaLabel[thread.area]}>{areaLabel[thread.area]}<ChevronDown size={14} aria-hidden/></Menu.Trigger>
    <MenuPopup side="top">
     <div className="ui-menu-label">What is this chat about?</div>
     {(['exam','education'] as Area[]).map(a=><MenuItem key={a} onClick={()=>setArea(a)}>{a==='exam'?<ChartNoAxesCombined size={16} aria-hidden/>:<BookOpen size={16} aria-hidden/>}{areaLabel[a]}{thread.area===a&&<Check size={15} className="ui-menu-check" aria-hidden/>}</MenuItem>)}
@@ -74,7 +84,7 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
  </>
  const composer=<Composer.Root onSubmit={e=>{e.preventDefault();void draft(prompt.trim())}}>
   <Composer.Input ref={input} aria-label="Message" placeholder={'Ask '+(isMoed?'MOED':'MoEV')+' anything'} value={prompt} maxLength={2000} onChange={e=>setPrompt(e.target.value)}/>
-  <Composer.Bar tools={tools}>{pending&&active.current?<button type="button" className="ui-send" aria-label="Stop reply" title="Stop reply" onClick={stop}><Square size={13} fill="currentColor" aria-hidden/></button>
+  <Composer.Bar tools={tools}>{live?<button type="button" className="ui-send" aria-label="Stop reply" title="Stop reply" onClick={stop}><Square size={13} fill="currentColor" aria-hidden/></button>
    :<Composer.Send disabled={!prompt.trim()||waiting}/>}</Composer.Bar>
  </Composer.Root>
 
@@ -84,7 +94,7 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
    <BrandMark workspace={thread.workspace} size={44}/>
    <h1>{thread.workspace==='moev'?'What shall we work on today?':'What can I help you prepare today?'}</h1>
    {composer}
-   <div className="suggestions">{suggestions[thread.workspace].map(({label,text,Icon})=><button className="ui-chip" key={label} onClick={()=>void draft(text)}><Icon aria-hidden size={15}/>{label}</button>)}</div>
+   <div className="suggestions">{suggestions[thread.workspace].map(({label,text,Icon,...s})=><button className="ui-chip" key={label} onClick={()=>{const a=(s as {area?:Area}).area;if(a&&a!==thread.area)setArea(a);setPrompt(text);input.current?.focus()}}><Icon aria-hidden size={15}/>{label}</button>)}</div>
   </div>:<>
    <div className="canvas-scroll"><div className="column">
     <ol className="conversation" aria-label="Conversation">
@@ -104,25 +114,27 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
         <span className="sr-only">Download</span>
        </button>)}
        <div className="reply-actions">
-        <IconButton size="sm" label={copied===t.id?'Copied':'Copy reply'} onClick={()=>copy(t)}>{copied===t.id?<Check size={15} aria-hidden/>:<Copy size={15} aria-hidden/>}</IconButton>
+        <IconButton size="sm" label={copied===t.id?'Copied':copied==='x'+t.id?'Couldn’t copy. Select the text instead.':'Copy reply'} onClick={()=>copy(t)}>{copied===t.id?<Check size={15} aria-hidden/>:<Copy size={15} aria-hidden/>}</IconButton>
         {onFeedback&&!t.saved&&<>
          <IconButton size="sm" label="Good example" onClick={()=>onFeedback(t,'example')}><ThumbsUp size={15} aria-hidden/></IconButton>
          <IconButton size="sm" label="Correct it" aria-expanded={correcting===t.id} onClick={()=>setCorrecting(c=>c===t.id?'':t.id)}><PencilLine size={15} aria-hidden/></IconButton>
         </>}
         {t.saved&&<span role="status" className="reply-saved"><Check size={14} aria-hidden/>{t.saved==='example'?'Saved as an example draft':'Correction saved as a draft'}<button type="button" className="reply-saved-link" onClick={onMemory}>Review in Memory</button></span>}
        </div>
-       {correcting===t.id&&<form className="correction" onSubmit={e=>{e.preventDefault();const v=String(new FormData(e.currentTarget).get('correction')??'').trim();if(v){onFeedback?.(t,'correction',v);setCorrecting('')}}}>
+       {correcting===t.id&&<form className="correction" onSubmit={e=>{e.preventDefault();const v=String(new FormData(e.currentTarget).get('correction')??'').trim();if(v){onFeedback?.(t,'correction',v);setCorrecting('')}else setFixError('Write what the answer should have said.')}}>
         <label className="ui-field-label" htmlFor={'fix-'+t.id}>What should the answer have said?</label>
-        <TextArea id={'fix-'+t.id} name="correction" rows={3} maxLength={1500} placeholder="A lead approves it in Memory before chat uses it." autoFocus/>
+        <TextArea id={'fix-'+t.id} name="correction" rows={3} maxLength={1500} aria-describedby={'fix-hint-'+t.id} autoFocus onChange={()=>setFixError('')}/>
+        <span id={'fix-hint-'+t.id} className={fixError?'ui-field-hint correction-error':'ui-field-hint'} role={fixError?'alert':undefined}>{fixError||'A lead approves it in Memory before chat uses it.'}</span>
         <div className="correction-actions"><Button variant="ghost" size="sm" onClick={()=>setCorrecting('')}>Cancel</Button><Button type="submit" size="sm">Save correction</Button></div>
        </form>}
       </div>}
       {(t.id===pending||!t.response&&!t.failed)&&<p className="reply-pending" role="status"><span className="dots" aria-hidden><i/><i/><i/></span>Preparing a reply…</p>}
-      {t.failed&&<div className="reply-failed" role="status">The reply didn’t finish. <Button variant="secondary" size="sm" onClick={()=>void draft(t.prompt,t)}>Retry</Button></div>}
+      {t.failed&&<div className="reply-failed" role="status">{t.stopped?'You stopped this reply.':'The reply didn’t finish.'} <Button variant="secondary" size="sm" onClick={()=>void draft(t.prompt,t)}>Retry</Button></div>}
      </li>)}
     </ol>
     {docError&&<p role="alert" className="ui-alert">{docError}</p>}
     <div ref={end}/>
+    <p className="sr-only" aria-live="polite">{announce}</p>
    </div></div>
    <div className="canvas-dock"><div className="column">{composer}</div></div>
   </>}

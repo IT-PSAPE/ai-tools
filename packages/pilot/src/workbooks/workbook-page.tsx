@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState,type ComponentProps,type MutableRefObject,type ReactNode} from 'react'
 import {Workbook} from '@fortune-sheet/react'
 import '@fortune-sheet/react/dist/index.css'
-import {Alert,Bar,Button,Dialog,Download,IconButton,MessageSquare,PanelRight,Stat,X} from '@psape/ui'
+import {Alert,Bar,Button,ConfirmDialog,Dialog,Download,FileText,IconButton,MessageSquare,PanelRight,RotateCcw,Stat,X} from '@psape/ui'
 import type { Workspace } from '@psape/domain'
 import {columns,headings,label,sheets,validated,type Value} from './model'
-import {dateLabel,exportWord,pct} from '../workspaces/workflow-utils'
+import {dateLabel,exportWord,PageAlert,pct} from '../workspaces/workflow-utils'
 
 export type WorkbookSnapshot=ComponentProps<typeof Workbook>['data']
 type Data=WorkbookSnapshot
@@ -27,7 +27,7 @@ function restore(snapshot:Data):Data{
 }
 function toRows(app:Workspace,data:Data):Value[][]{
  const tab=data.find(s=>s.name==='Entries')
- if(!tab)throw Error('The Entries sheet is missing. Restore the pilot template.')
+ if(!tab)throw Error('The Entries sheet is missing. Reset to the template to start again.')
  const col=columns(app)
  const grid:Map<number,Map<number,Value>>=new Map()
  const save=(r:number,c:number,cell:{v?:unknown; f?:string}|null|undefined)=>{
@@ -42,7 +42,7 @@ function toRows(app:Workspace,data:Data):Value[][]{
  }
  if(tab.data?.length)tab.data.forEach((row,r)=>row?.forEach((cell,c)=>save(r,c,cell)))
  else tab.celldata?.forEach(cell=>save(cell.r,cell.c,cell.v))
- if(headings(app).some((k,i)=>grid.get(0)?.get(i)!==k))throw Error('The Entries headers changed. Use the original column labels.')
+ if(headings(app).some((k,i)=>grid.get(0)?.get(i)!==k))throw Error('The column headings on Entries changed. Put back the original headings, or reset to the template.')
  return [...grid.entries()].filter(([r])=>r>0).sort(([a],[b])=>a-b).map(([,row])=>col.map((_,i)=>row.get(i)??''))
 }
 async function downloadXlsx(app:Workspace,rows:Value[][]){
@@ -61,9 +61,10 @@ async function downloadXlsx(app:Workspace,rows:Value[][]){
  const url=URL.createObjectURL(new Blob([new Uint8Array(buf)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
  const link=document.createElement('a');link.href=url;link.download=app+'-pilot.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
-export function WorkbookPage({workspace,entryRows,onApply,snapshot,header,onAsk}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;snapshot:MutableRefObject<Data|undefined>;header:(actions:ReactNode)=>ReactNode;onAsk:(prompt:string)=>void}){
+export function WorkbookPage({workspace,entryRows,onApply,snapshot,header,onAsk,onReset}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;snapshot:MutableRefObject<Data|undefined>;header:(actions:ReactNode)=>ReactNode;onAsk:(prompt:string)=>void;onReset:()=>void}){
  const [source]=useState(()=>snapshot.current?restore(snapshot.current):initial(workspace,entryRows))
- const [analysis,showAnalysis]=useState(true)
+ const [analysis,showAnalysis]=useState(()=>!window.matchMedia('(max-width: 900px)').matches)
+ const [resetting,setResetting]=useState(false)
  const [small,setSmall]=useState(()=>window.matchMedia('(max-width: 900px)').matches)
  const [issue,setIssue]=useState('')
  const [exportError,setExportError]=useState('')
@@ -106,7 +107,7 @@ export function WorkbookPage({workspace,entryRows,onApply,snapshot,header,onAsk}
  const groups=report.kind==='progress'?report.rows.slice(0,-1):[]
  const all=report.kind==='progress'?report.rows.at(-1):undefined
  const analysisBody=<div className="insight-body">
-  {issue?<Alert>Fix the entries to update the analysis. {issue}</Alert>:report.kind==='exam'?<>
+  {issue?<Alert>The analysis shows the last valid entries until this is fixed.</Alert>:report.kind==='exam'?<>
    {recent&&<div className="insight-stats">
     <Stat label="Participation" value={pct(recent.total.rate)} delta={change(recent.total.rate,earlier?.total.rate)} note={recent.total.participated+' of '+recent.total.eligible}/>
     <Stat label="Average score" value={pct(recent.total.average)} delta={change(recent.total.average,earlier?.total.average)} note={recent.total.graded+' graded'}/>
@@ -123,14 +124,17 @@ export function WorkbookPage({workspace,entryRows,onApply,snapshot,header,onAsk}
     {groups.map(g=><div key={g.group} className="meter-row"><span>{g.group}</span><Bar value={g.rate} label={g.group+' progressed'}/><strong>{pct(g.rate)}</strong></div>)}
    </section>
   </>}
-  <div className="insight-actions"><Button variant="ghost" size="sm" onClick={()=>onAsk(report.kind==='exam'?'Compare exam participation and scores for the latest two weeks and suggest next actions.':'Summarise progression for each group and the whole church, and what to look at next.')}><MessageSquare size={14} aria-hidden/>Ask about this</Button><Button variant="secondary" size="sm" onClick={exportReport}><Download size={14} aria-hidden/>Export report</Button></div>
  </div>
  return <section className="work workbook" aria-label={label(workspace)}>
    {header(<>
+    <Button variant="ghost" aria-label="Ask about this" onClick={()=>onAsk(report.kind==='exam'?'Compare exam participation and scores for the latest two weeks and suggest next actions.':'Summarise progression for each group and the whole church, and what to look at next.')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
+    <Button variant="secondary" aria-label="Export report" onClick={exportReport}><FileText size={15} aria-hidden/><span className="hide-sm">Export report</span></Button>
     <Button variant="secondary" aria-label="Download Excel" onClick={()=>void download()} disabled={working}><Download size={15} aria-hidden/><span className="hide-sm">{working?'Exporting…':'Download Excel'}</span></Button>
-    <Button ref={analysisButton} variant="secondary" aria-pressed={analysis} onClick={()=>{update(latest.current);showAnalysis(v=>!v)}}><PanelRight size={15} aria-hidden/>Analysis</Button>
+    <Button ref={analysisButton} variant="secondary" aria-label="Analysis" aria-pressed={analysis} onClick={()=>{update(latest.current);showAnalysis(v=>!v)}}><PanelRight size={15} aria-hidden/><span className="hide-sm">Analysis</span></Button>
    </>)}
-   {exportError&&<div className="work-banner"><Alert tone="danger">{exportError}</Alert><IconButton size="sm" label="Dismiss" onClick={()=>setExportError('')}><X size={15} aria-hidden/></IconButton></div>}
+   {issue&&<PageAlert tone="warn" action={<Button variant="secondary" size="sm" onClick={()=>setResetting(true)}><RotateCcw size={14} aria-hidden/>Reset to template</Button>}>{issue}</PageAlert>}
+   {exportError&&<PageAlert onDismiss={()=>setExportError('')}>{exportError}</PageAlert>}
+   <ConfirmDialog open={resetting} danger title="Reset the workbook?" confirm="Reset workbook" text="Your entries are replaced with the pilot template. Download Excel first if you need a copy." onConfirm={onReset} onClose={()=>setResetting(false)}/>
    <div className="workbook-canvas">
     <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo','|','bold','italic']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit onChange={update}/></div>
     {analysis&&!small&&<aside className="insight-panel" aria-label="Analysis"><div className="insight-head"><h2>Analysis</h2><IconButton size="sm" label="Close analysis" onClick={()=>{showAnalysis(false);analysisButton.current?.focus()}}><X size={16} aria-hidden/></IconButton></div>{analysisBody}</aside>}

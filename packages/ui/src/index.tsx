@@ -10,7 +10,7 @@ export {Composer} from './composer'
 export {
   ArrowLeft,ArrowUp,BookOpen,ChartNoAxesCombined,Check,ChevronDown,ChevronRight,CircleAlert,ClipboardCheck,Copy,Download,Ellipsis,FileText,
   FolderPlus,GraduationCap,Image as ImageIcon,Leaf,MessageSquare,PanelLeftClose,PanelLeftOpen,PanelRight,PencilLine,Pin,PinOff,Plus,RectangleHorizontal,
-  RectangleVertical,RotateCcw,Settings2,Sparkles,Square,SquarePen,ThumbsUp,Trash2,Upload,UserRound,Wand2,Wrench,X,Archive,ArchiveRestore,Folder,Brain,
+  RectangleVertical,RotateCcw,Settings2,Sparkles,Square,SquarePen,ThumbsUp,Trash2,Upload,UserRound,Wand2,Wrench,X,Archive,ArchiveRestore,Folder,FolderOpen,Brain,
 } from 'lucide-react'
 
 type Variant='primary'|'secondary'|'ghost'|'danger'
@@ -77,7 +77,7 @@ export function MenuPopup({children,side='bottom',align='start'}:{children:React
 /** Replaces window.confirm: an in-app confirmation that names the consequence. */
 export function ConfirmDialog({open,title,text,confirm,danger,onConfirm,onClose}:{open:boolean;title:string;text:string;confirm:string;danger?:boolean;onConfirm:()=>void;onClose:()=>void}){
   return <Dialog.Root open={open} onOpenChange={o=>{if(!o)onClose()}}>
-    <Dialog.Portal><Dialog.Backdrop className="ui-backdrop"/><Dialog.Popup className="ui-dialog" role="alertdialog">
+    <Dialog.Portal><Dialog.Backdrop className="ui-backdrop ui-backdrop-top" forceRender/><Dialog.Popup className="ui-dialog" role="alertdialog">
       <Dialog.Title className="ui-dialog-title">{title}</Dialog.Title>
       <Dialog.Description className="ui-dialog-text">{text}</Dialog.Description>
       <div className="ui-dialog-actions"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant={danger?'danger':'primary'} onClick={()=>{onConfirm();onClose()}}>{confirm}</Button></div>
@@ -90,7 +90,7 @@ export function PromptDialog({open,title,label,confirm,initial='',maxLength=60,o
   const id=useId()
   useEffect(()=>{if(open)setValue(initial)},[open,initial])
   return <Dialog.Root open={open} onOpenChange={o=>{if(!o)onClose()}}>
-    <Dialog.Portal><Dialog.Backdrop className="ui-backdrop"/><Dialog.Popup className="ui-dialog">
+    <Dialog.Portal><Dialog.Backdrop className="ui-backdrop ui-backdrop-top" forceRender/><Dialog.Popup className="ui-dialog">
       <Dialog.Title className="ui-dialog-title">{title}</Dialog.Title>
       <form onSubmit={e=>{e.preventDefault();if(!value.trim())return;onSubmit(value.trim());onClose()}} style={{marginTop:16}}>
         <label className="ui-field" htmlFor={id}><span className="ui-field-label">{label}</span><Input id={id} autoFocus value={value} maxLength={maxLength} onChange={e=>setValue(e.target.value)}/></label>

@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react'
-import {Archive,ArchiveRestore,BookOpen,ChartNoAxesCombined,ClipboardCheck,ConfirmDialog,Dialog,Ellipsis,Folder,FolderPlus,GraduationCap,IconButton,ImageIcon,Leaf,Menu,MenuItem,MenuPopup,
+import {Archive,ArchiveRestore,BookOpen,ChartNoAxesCombined,ClipboardCheck,ConfirmDialog,Dialog,Ellipsis,Folder,FolderOpen,FolderPlus,GraduationCap,IconButton,ImageIcon,Leaf,Menu,MenuItem,MenuPopup,
   PanelLeftClose,PanelLeftOpen,PencilLine,Pin,PinOff,PromptDialog,Settings2,SquarePen,Trash2,UserRound,X} from '@psape/ui'
 import type {Workspace} from '@psape/domain'
 import {sidebarGroups,titleOf,type Project,type Thread,type ThreadAction} from './chat/conversations'
@@ -101,6 +101,25 @@ function ChatRow({thread,p,ask}:{thread:Thread;p:NavigationProps;ask:(value:Pend
   </Menu.Root>
  </div>
 }
+function ProjectGroup({project,count,onRename,onDelete,children}:{project:Project;count:number;onRename:()=>void;onDelete:()=>void;children:ReactNode}){
+ const [open,setOpen]=useState(true)
+ return <div className="nav-project" role="group" aria-label={project.name}>
+  <div className="thread-row">
+   <button className="nav-item project-toggle" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+    {open?<FolderOpen size={16} aria-hidden/>:<Folder size={16} aria-hidden/>}<span>{project.name}</span><small>{count}</small>
+   </button>
+   <Menu.Root>
+    <Menu.Trigger className="ui-icon-btn thread-more" data-size="sm" aria-label={'More options for project '+project.name}><Ellipsis size={16} aria-hidden/></Menu.Trigger>
+    <MenuPopup>
+     <MenuItem onClick={onRename}><PencilLine size={16} aria-hidden/>Rename project</MenuItem>
+     <div className="ui-menu-sep"/>
+     <MenuItem danger onClick={onDelete}><Trash2 size={16} aria-hidden/>Delete project</MenuItem>
+    </MenuPopup>
+   </Menu.Root>
+  </div>
+  {open&&<div className="nav-project-items">{children}</div>}
+ </div>
+}
 function ChatList(p:NavigationProps){
  const [pending,setPending]=useState<Pending|null>(null)
  const [showArchived,setShowArchived]=useState(false)
@@ -112,18 +131,9 @@ function ChatList(p:NavigationProps){
   {g.pinned.length>0&&<nav aria-label="Pinned chats" className="nav-section"><h2>Pinned</h2>{rows(g.pinned)}</nav>}
   <nav aria-label="Projects" className="nav-section">
    <div className="nav-heading"><h2>Projects</h2><IconButton size="sm" label="New project" onClick={()=>setPending({kind:'project'})}><FolderPlus size={15} aria-hidden/></IconButton></div>
-   {g.projects.map(({project,threads})=><details key={project.id} className="nav-project" open>
-    <summary><Folder size={16} aria-hidden/><span>{project.name}</span><small>{threads.length}</small></summary>
-    <Menu.Root>
-     <Menu.Trigger className="ui-icon-btn thread-more project-more" data-size="sm" aria-label={'More options for project '+project.name}><Ellipsis size={16} aria-hidden/></Menu.Trigger>
-     <MenuPopup>
-      <MenuItem onClick={()=>setPending({kind:'project-rename',project})}><PencilLine size={16} aria-hidden/>Rename project</MenuItem>
-      <div className="ui-menu-sep"/>
-      <MenuItem danger onClick={()=>setPending({kind:'project-delete',project})}><Trash2 size={16} aria-hidden/>Delete project</MenuItem>
-     </MenuPopup>
-    </Menu.Root>
+   {g.projects.map(({project,threads})=><ProjectGroup key={project.id} project={project} count={threads.length} onRename={()=>setPending({kind:'project-rename',project})} onDelete={()=>setPending({kind:'project-delete',project})}>
     {threads.length?rows(threads):<p className="nav-empty">Move a chat here from its menu.</p>}
-   </details>)}
+   </ProjectGroup>)}
   </nav>
   <nav aria-label="Your chats" className="nav-section">
    <h2>Chats</h2>

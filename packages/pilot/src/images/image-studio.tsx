@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
-import {Button,Check,Composer,Dialog,Download,Field,IconButton,Menu,MenuItem,MenuPopup,Popover,RectangleHorizontal,RectangleVertical,Square,TextArea,Upload,Wand2,X} from '@psape/ui'
+import {BrandMark} from '../navigation'
+import {Button,Check,Composer,ConfirmDialog,Dialog,Download,Field,IconButton,Menu,MenuItem,MenuPopup,Popover,RectangleHorizontal,RectangleVertical,Square,TextArea,Trash2,Upload,Wand2,X} from '@psape/ui'
 import type {Workspace} from '@psape/domain'
 import type {Aspect,ImageTrial} from './history'
 
@@ -33,7 +34,12 @@ function styleFor(item:ImageTrial){
  return Array.from(item.style||item.prompt).reduce((n,c)=>n+(c.codePointAt(0)??0),0)%3
 }
 
-export function ImageStudio({workspace,images,onAdd,header,historySaved}:{workspace:Workspace;images:ImageTrial[];onAdd:(value:ImageTrial)=>void;header:ReactNode;historySaved:boolean}){
+export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved}:{workspace:Workspace;images:ImageTrial[];onAdd:(value:ImageTrial)=>void;onDelete:(id:string)=>void;header:ReactNode;historySaved:boolean}){
+ const [deleting,setDeleting]=useState(false)
+ const [ready,setReady]=useState('')
+ const pendingCount=images.filter(i=>i.pending).length
+ const wasPending=useRef(pendingCount)
+ useEffect(()=>{if(wasPending.current>pendingCount)setReady('Image ready');wasPending.current=pendingCount},[pendingCount])
  const [prompt,setPrompt]=useState('')
  const [aspect,setAspect]=useState<Aspect>('square')
  const [style,setStyle]=useState('')
@@ -103,7 +109,8 @@ export function ImageStudio({workspace,images,onAdd,header,historySaved}:{worksp
  return <section className="canvas" aria-label="Images" data-empty={images.length===0||undefined}>
   {header}
   {images.length===0?<div className="canvas-hero">
-   <h2>What would you like to make?</h2>
+   <BrandMark workspace={workspace} size={44}/>
+   <h1>What would you like to make?</h1>
    {composer}{notes}
    <div className="starters">{starters.map((idea,i)=><button type="button" className="starter" key={idea.label} onClick={()=>prefill(idea.prompt,idea.aspect)}>
     <img src={sampleArtwork(workspace,idea.aspect,i)} alt=""/><span>{idea.label}</span>
@@ -117,6 +124,7 @@ export function ImageStudio({workspace,images,onAdd,header,historySaved}:{worksp
    </div></div>
    <div className="canvas-dock"><div className="column">{composer}{notes}</div></div>
   </>}
+  <p className="sr-only" aria-live="polite">{ready}</p>
   <Dialog.Root open={Boolean(selected)} onOpenChange={open=>{if(!open)setSelected(null)}}>
    <Dialog.Portal><Dialog.Backdrop className="viewer-backdrop"/>
     <Dialog.Popup className="viewer" finalFocus={()=>reuseFocus.current?input.current:lastResult.current}>
@@ -133,10 +141,13 @@ export function ImageStudio({workspace,images,onAdd,header,historySaved}:{worksp
         {selected.referenceName&&<div><dt>Reference</dt><dd>{selected.referenceName}</dd></div>}
        </dl>
        <div className="viewer-actions">
+        <IconButton label="Delete image" onClick={()=>setDeleting(true)}><Trash2 size={17} aria-hidden/></IconButton>
         <Button variant="secondary" onClick={()=>reuse(selected)}>Use prompt</Button>
         <a className="ui-btn" data-variant="primary" download={'image-'+selected.aspect+'-'+selected.id.slice(-6)+'.svg'} href={art(selected)}><Download size={16} aria-hidden/>Download</a>
        </div>
       </aside>
+      <ConfirmDialog open={deleting} danger title="Delete this image?" confirm="Delete" text="It will be removed from your images in this browser."
+       onConfirm={()=>{onDelete(selected.id);reuseFocus.current=true;setSelected(null)}} onClose={()=>setDeleting(false)}/>
      </>}
     </Dialog.Popup>
    </Dialog.Portal>

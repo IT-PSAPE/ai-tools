@@ -1,7 +1,13 @@
 import {useEffect,useRef,useState} from 'react'
 import Papa from 'papaparse'
-import {Alert,Button,Dialog,Field,TextArea} from '@psape/ui'
+import {Alert,Button,Dialog,Field,IconButton,TextArea,X} from '@psape/ui'
+import type {ReactNode} from 'react'
 
+/** The one place a work page reports a problem: a full-width strip under the page header. */
+export function PageAlert({children,tone='danger',action,onDismiss}:{children:ReactNode;tone?:'danger'|'warn';action?:ReactNode;onDismiss?:()=>void}){
+  return <div className="work-banner" data-tone={tone}><Alert tone={tone==='danger'?'danger':undefined}>{children}</Alert>{action}
+    {onDismiss&&<IconButton size="sm" label="Dismiss" onClick={onDismiss}><X size={15} aria-hidden/></IconButton>}</div>
+}
 export const pct=(n:number|null)=>n===null?'—':(Math.round(n*10)/10).toFixed(1)+'%'
 export const dateLabel=(iso:string)=>new Date(iso+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
 export function parseCsv<T>(csv:string,validate:(r:Record<string,string>[])=>T):T {
@@ -35,7 +41,7 @@ export function CsvDialog({open,title,columns,current,sample,onApply,onClose}:{o
     reader.readAsText(f)
   }
   return <Dialog.Root open={open} onOpenChange={o=>{if(!o)onClose()}}>
-    <Dialog.Portal><Dialog.Backdrop className="ui-backdrop"/><Dialog.Popup className="ui-dialog csv-dialog">
+    <Dialog.Portal><Dialog.Backdrop className="ui-backdrop ui-backdrop-top" forceRender/><Dialog.Popup className="ui-dialog csv-dialog">
       <Dialog.Title className="ui-dialog-title">{title}</Dialog.Title>
       <Dialog.Description className="ui-dialog-text">Choose a CSV file or paste rows with these columns: {columns}.</Dialog.Description>
       <form onSubmit={e=>{e.preventDefault();try{onApply(csv);onClose()}catch(err){setError(err instanceof Error?err.message:'The CSV couldn’t be read.')}}} style={{marginTop:16}}>

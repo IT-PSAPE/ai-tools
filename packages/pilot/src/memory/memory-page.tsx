@@ -17,6 +17,7 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspac
  const [body,setBody]=useState('')
  const [kind,setKind]=useState<RecordKind>('Instruction')
  const [removing,setRemoving]=useState(false)
+ const [leaving,setLeaving]=useState(false)
  const active=editing?records.find(r=>r.id===editing.id):undefined
  const open=(r?:MemoryRecord)=>{setEditing({id:r?.id??''});setTitle(r?.title??'');setBody(r?.body??'');setKind(r?.kind??'Instruction')}
  const changeState=(state:MemoryRecord['state'])=>{
@@ -29,7 +30,7 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspac
  const list=records.filter(r=>r.scope===scope&&(show==='archived'?r.state==='archived':r.state!=='archived'))
  const edited=active&&(title!==active.title||body!==active.body||kind!==active.kind)
  if(editing)return <section className="memory">
-  <button className="back-link" onClick={()=>setEditing(null)}><ArrowLeft size={15} aria-hidden/>All memory</button>
+  <button className="back-link" onClick={()=>{if(edited||!active&&(title.trim()||body.trim()))setLeaving(true);else setEditing(null)}}><ArrowLeft size={15} aria-hidden/>All memory</button>
   <div className="memory-edit-head"><h2>{active?'Review memory':'Add memory'}</h2>{active&&<Badge tone={stateTone[active.state]}>{stateLabel[active.state]}</Badge>}</div>
   <p className="memory-sub">{areaLabel[scope]}{active?.state==='draft'?' · Chat won’t use this until it’s approved.':''}</p>
   <form className="memory-form" onSubmit={e=>{
@@ -48,7 +49,9 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved}:{workspac
     {active?.state==='archived'?<Button onClick={()=>changeState('draft')}>Restore as draft</Button>:<Button variant={active?.state==='draft'?'secondary':'primary'} type="submit" disabled={!title.trim()||!body.trim()||!!active&&!edited}>{active?.state==='active'?'Save as new draft':'Save draft'}</Button>}
     {active?.state==='draft'&&<Button disabled={!!edited} onClick={()=>changeState('active')}>Approve for chat</Button>}
    </div>
+   {active?.state==='draft'&&edited&&<p className="memory-hint">Save your changes before approving.</p>}
   </form>
+  <ConfirmDialog open={leaving} danger title="Discard your changes?" confirm="Discard changes" text="What you’ve typed here hasn’t been saved." onConfirm={()=>setEditing(null)} onClose={()=>setLeaving(false)}/>
   <ConfirmDialog open={removing} danger title={active?.state==='draft'?'Discard this draft?':'Delete this memory?'} confirm={active?.state==='draft'?'Discard':'Delete'}
    text="Chat won’t see it, and it can’t be brought back." onConfirm={remove} onClose={()=>setRemoving(false)}/>
  </section>

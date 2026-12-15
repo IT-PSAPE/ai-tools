@@ -10,7 +10,7 @@ import {loadImagesHistory,saveImagesHistory,type ImageTrial} from './images/hist
 import type {WorkbookSnapshot} from './workbooks/workbook-page'
 import type {LessonReview} from './workspaces/moev'
 import {isEducation,isGrid,loadLocal,saveLocal} from './local-data'
-import {fixture,ministryData,type Value} from './workbooks/model'
+import {fixture,ministryData,validated,type Value} from './workbooks/model'
 import {SettingsDialog,type SettingsSection} from './settings-dialog'
 import './styles.css'
 
@@ -83,7 +83,11 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
    },900)
  }
  const workbook=useRef<WorkbookSnapshot|undefined>(undefined)
- const [entries,setEntries]=useState<Value[][]>(()=>loadLocal('workbook',workspace,isGrid<Value[][]>,()=>fixture(workspace)))
+ // Saved entries are only reused if they still pass validation, so a bad save can't break the workbook.
+ const usable=(v:unknown):v is Value[][]=>{if(!isGrid<Value[][]>(v))return false;try{validated(workspace,v);return true}catch{return false}}
+ const [entries,setEntries]=useState<Value[][]>(()=>loadLocal('workbook',workspace,usable,()=>fixture(workspace)))
+ const [bookKey,setBookKey]=useState(0)
+ const resetBook=()=>{workbook.current=undefined;setEntries(fixture(workspace));setBookKey(k=>k+1)}
  useEffect(()=>{saveLocal('workbook',workspace,entries)},[workspace,entries])
  useEffect(()=>{if(workspace==='moed')saveLocal('education',workspace,education)},[workspace,education])
  const current=threads.find(t=>t.id===selected)??threads[0]
@@ -154,11 +158,11 @@ export function App({workspace,profile,model:modelOverride}:{workspace:Workspace
    provider={assistant} live={model.live} modelLabel={model.label} timeoutMs={model.live?60000:8000} onFeedback={feedback}
    initialPrompt={starter?.id===current.id?starter.prompt:''}
    onMemory={()=>openSettings('memory')} onImages={()=>changeView('images')} onTurn={u=>{setStarter(null);update(current.id,t=>({...t,turns:[...t.turns,u]}))}} onFinish={(id,value)=>finish(current.id,id,value)}/>
-  const body=view==='images'?<Images workspace={workspace} images={images} onAdd={startImage} historySaved={imageHistorySaved} header={header('Images',false)()}/>:
-   view==='tracking'?<Book workspace={workspace} entryRows={entries} onApply={setEntries} snapshot={workbook} header={header(toolTitle('tracking'))} onAsk={p=>askInChat(workspace==='moed'?'exam':'lesson',p)}/>:
+  const body=view==='images'?<Images workspace={workspace} images={images} onAdd={startImage} onDelete={id=>setImages(list=>list.filter(i=>i.id!==id))} historySaved={imageHistorySaved} header={header('',false)()}/>:
+   view==='tracking'?<Book key={bookKey} onReset={resetBook} workspace={workspace} entryRows={entries} onApply={setEntries} snapshot={workbook} header={header(toolTitle('tracking'))} onAsk={p=>askInChat(workspace==='moed'?'exam':'lesson',p)}/>:
    view==='feedback'&&workspace==='moev'?<Feedback model={model} guidance={asGuidance(memory.filter(r=>r.scope==='lesson'&&r.state==='active'))} header={header(toolTitle('feedback'))} review={review} onReview={setReview} onAsk={p=>askInChat('lesson',p)}/>:
    view==='education'&&workspace==='moed'?<Education rows={education} setRows={setEducation} onAsk={p=>askInChat('education',p)} header={header(toolTitle('education'))}/>:null
-  const chrome=view==='images'?header('Images',false)():header(toolTitle(view))()
+  const chrome=view==='images'?header('',false)():header(toolTitle(view))()
   return <ToolBoundary key={view} onReset={backToChat} header={chrome}><Suspense fallback={<>{chrome}<Loading label="Opening…"/></>}>{body}</Suspense></ToolBoundary>
  }
  return <><AppShell nav={{workspace,view,threads:threads.filter(t=>t.turns.length),activeId:current.id,newChat:addChat,changeView,selectChat,warm,profile,historySaved,settingsOpen:settings!==null,openSettings:()=>openSettings('account'),projects,onThread:threadAction,addProject,onProject:projectAction}}

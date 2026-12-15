@@ -2,7 +2,7 @@ import type { Workspace } from '@psape/domain'
 import type { Area, Artifact } from '@psape/ai'
 
 export type Step={label:string;ok:boolean}
-export type Turn={id:string;prompt:string;response?:string;failed?:boolean;steps?:Step[];documents?:Artifact[];tokens?:number;guidance?:string[];saved?:'example'|'correction'}
+export type Turn={id:string;prompt:string;response?:string;failed?:boolean;stopped?:boolean;steps?:Step[];documents?:Artifact[];tokens?:number;guidance?:string[];saved?:'example'|'correction'}
 export type Thread={id:string;workspace:Workspace;area:Area;turns:Turn[];title?:string;pinned?:boolean;archived?:boolean;projectId?:string}
 export type Project={id:string;name:string}
 export const defaultArea=(workspace:Workspace):Area=>workspace==='moev'?'lesson':'exam'
@@ -46,7 +46,7 @@ export function loadChats(workspace:Workspace):Thread[]{
       if(!row||row.workspace!==workspace||typeof row.id!=='string'||!Array.isArray(row.turns)||
         (workspace==='moev'?row.area!=='lesson':!['exam','education'].includes(row.area)))return []
       const turns:Turn[]=row.turns.slice(-80).filter((turn:Turn)=>turn&&typeof turn.id==='string'&&typeof turn.prompt==='string')
-        .map((turn:Turn)=>({id:turn.id,prompt:turn.prompt,response:str(turn.response),failed:!turn.response,
+        .map((turn:Turn)=>({id:turn.id,prompt:turn.prompt,response:str(turn.response),failed:!turn.response,stopped:!turn.response&&turn.stopped===true||undefined,
           steps:Array.isArray(turn.steps)?turn.steps.filter(s=>s&&typeof s.label==='string').map(s=>({label:s.label,ok:!!s.ok})):undefined,
           documents:Array.isArray(turn.documents)?turn.documents.filter(d=>d&&d.kind==='document'&&typeof d.title==='string'&&Array.isArray(d.sections)):undefined,
           tokens:typeof turn.tokens==='number'?turn.tokens:undefined,

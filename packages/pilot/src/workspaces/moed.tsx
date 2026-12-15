@@ -1,7 +1,7 @@
 import {useState,type ReactNode} from 'react'
-import {Alert,Bar,Button,Delta,Download,EmptyState,MessageSquare,Stat,Upload} from '@psape/ui'
+import {Bar,Button,Delta,Download,EmptyState,MessageSquare,Stat,Upload} from '@psape/ui'
 import {demoEducation,educationRows,educationSummary,type EducationRow} from '@psape/domain'
-import {CsvDialog,dateLabel,exportWord,parseCsv,pct} from './workflow-utils'
+import {CsvDialog,dateLabel,exportWord,PageAlert,parseCsv,pct} from './workflow-utils'
 
 const columns='week, cohort, expected, attended, due, submitted'
 const toCsv=(rows:EducationRow[])=>['week,cohort,expected,attended,due,submitted',...rows.map(r=>[r.week,r.cohort,r.expected,r.attended,r.due,r.submitted].join(','))].join('\n')
@@ -26,16 +26,16 @@ export function Education({rows,setRows,onAsk,header}:{rows:EducationRow[];setRo
     {header(<>
       <Button variant="ghost" aria-label="Ask about this" onClick={()=>onAsk('How are attendance and assignment submission trending, and which class needs attention?')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
       <Button variant="secondary" aria-label="Import" onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/><span className="hide-sm">Import</span></Button>
-      <Button variant="secondary" aria-label="Export update" disabled={!now} onClick={report}><Download size={15} aria-hidden/><span className="hide-sm">Export update</span></Button>
+      <Button variant="secondary" aria-label="Export report" disabled={!now} onClick={report}><Download size={15} aria-hidden/><span className="hide-sm">Export report</span></Button>
     </>)}
+    {error&&<PageAlert onDismiss={()=>setError('')}>{error}</PageAlert>}
     <div className="work-body narrow">
-      {error&&<Alert tone="danger">{error}</Alert>}
       {now?<>
         <p className="work-lede">Week of {dateLabel(now.week)}{before&&<> compared with {dateLabel(before.week)}</>}</p>
         <div className="ui-card stat-row">
           <Stat label="Attendance" value={pct(now.attendance)} delta={summary.attendanceChange}/>
           <Stat label="Assignments submitted" value={pct(now.submission)} delta={summary.submissionChange}/>
-          <Stat label="Classes" value={String(now.cohorts.length)} note={rows.length+' rows imported'}/>
+          <Stat label="Classes" value={String(now.cohorts.length)} note={rows.length+' rows of data'}/>
         </div>
         <div className="ui-card">
           <div className="card-head"><h2>By class</h2></div>
@@ -48,9 +48,9 @@ export function Education({rows,setRows,onAsk,header}:{rows:EducationRow[];setRo
             </tr>})}</tbody>
           </table></div>
         </div>
-      </>:<div className="ui-card"><EmptyState title="No education data yet">Import attendance and assignment counts for each class to see this week’s rates.</EmptyState></div>}
+      </>:<div className="ui-card"><EmptyState title="No education data yet" action={<Button onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/>Import data</Button>}>Import attendance and assignment counts for each class to see this week’s rates.</EmptyState></div>}
     </div>
     <CsvDialog open={importing} title="Import education data" columns={columns} current={toCsv(rows)} sample={demoEducation}
-      onApply={csv=>setRows(parseCsv(csv,educationRows))} onClose={()=>setImporting(false)}/>
+      onApply={csv=>{setRows(parseCsv(csv,educationRows));setError('')}} onClose={()=>setImporting(false)}/>
   </section>
 }

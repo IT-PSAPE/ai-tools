@@ -70,7 +70,9 @@ it('scores a BB lesson offline, highlights the quotes and unlocks export only wh
  const kept=await screen.findAllByLabelText(/excerpt$/) as HTMLInputElement[]
  expect(kept.map(e=>e.value)).toEqual(excerpts.map(e=>e.value))
  await user.click(screen.getByRole('button',{name:'New review'}))
- expect((screen.getByRole('textbox',{name:'Lesson response'}) as HTMLTextAreaElement).value).toBe('')
+ const confirm=await screen.findByRole('alertdialog',{name:'Start a new review?'})
+ await user.click(within(confirm).getByRole('button',{name:'Clear review'}))
+ expect(((await screen.findByRole('textbox',{name:'Lesson response'})) as HTMLTextAreaElement).value).toBe('')
 })
 it('shows MOED education from shared data and opens a chat about it',async()=>{
  const user=userEvent.setup()
@@ -118,6 +120,21 @@ it('creates an image, opens its actions and reuses both prompt and ratio',async(
  // Setup details live in Settings, not on the page.
  expect(screen.queryByText(/image model/i)).toBeNull()
 })
+it('deletes an image only after confirming',async()=>{
+ const user=userEvent.setup()
+ render(<App workspace="moev"/>)
+ await user.click(screen.getByRole('button',{name:'Images'}))
+ expect(screen.getByRole('heading',{level:1,name:'What would you like to make?'})).toBeTruthy()
+ await user.click(await screen.findByRole('button',{name:/Group invitation/}))
+ await user.click(screen.getByRole('button',{name:'Create image'}))
+ await user.click(await screen.findByRole('button',{name:/Open image:/}))
+ await user.click(screen.getByRole('button',{name:'Delete image'}))
+ const confirm=await screen.findByRole('alertdialog',{name:'Delete this image?'})
+ await user.click(within(confirm).getByRole('button',{name:'Cancel'}))
+ await user.click(screen.getByRole('button',{name:'Delete image'}))
+ await user.click(within(await screen.findByRole('alertdialog',{name:'Delete this image?'})).getByRole('button',{name:/^Delete/}))
+ await waitFor(()=>expect(screen.queryAllByRole('button',{name:/Open image:/})).toHaveLength(0))
+})
 
 it('restores real browser chat history in the correct app',async()=>{
  const user=userEvent.setup()
@@ -143,7 +160,7 @@ it('opens the workbook with its analysis and asks about it in a new chat',async(
  expect(await screen.findByRole('heading',{level:1,name:'Exam workbook'})).toBeTruthy()
  const panel=await screen.findByRole('complementary',{name:'Analysis'})
  expect(within(panel).getByText('Participation')).toBeTruthy()
- await user.click(within(panel).getByRole('button',{name:'Ask about this'}))
+ await user.click(screen.getByRole('button',{name:'Ask about this'}))
  expect((screen.getByRole('textbox',{name:'Message'}) as HTMLTextAreaElement).value).toMatch(/participation/i)
  expect(screen.getByRole('button',{name:'Chat area: Exam'})).toBeTruthy()
 })
