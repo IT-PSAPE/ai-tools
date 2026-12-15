@@ -17,7 +17,7 @@ describe('ministry reporting',()=>{
   it('rejects impossible counts, duplicate modes, invalid dates and blank cells',()=>{
     expect(()=>examRows([exam('2026-12-08','online','10','11','0','0')])).toThrow()
     const r=exam('2026-12-08','online','10','2','1','50')
-    expect(()=>examRows([r,r])).toThrow(/Duplicate/)
+    expect(()=>examRows([r,r])).toThrow(/duplicate/)
     expect(()=>examRows([{...r,week:'2026-02-30'}])).toThrow()
     expect(()=>examRows([{...r,graded:''}])).toThrow()
   })

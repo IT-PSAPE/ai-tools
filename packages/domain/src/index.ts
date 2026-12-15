@@ -9,29 +9,43 @@ export const pilotChecklist: Criterion[] = [
   {id:'next-step',label:'Next step',guidance:'Did the response record an action to follow up?'},
 ]
 export const ratio = (n:number,d:number) => d === 0 ? null : 100*n/d
-const amount = (raw:string|undefined,label:string,whole=true) => {
-  if(!raw?.trim() || !/^\d+(?:\.\d+)?$/.test(raw.trim())) throw Error('Missing or invalid '+label+'.')
+/** A problem with one entry, in words a person can act on, with the row and column it is in. */
+export class EntryError extends Error {
+  constructor(message:string, readonly row?:number, readonly field?:string){ super(message) }
+}
+const fieldLabels:Record<string,string> = {week:'Week',mode:'Mode',eligible:'Eligible',participated:'Participated',graded:'Graded',scoreTotal:'Total score',group:'Group',entered:'Entered',progressed:'Progressed'}
+const where = (row:number) => 'Row '+row+': '
+const amount = (raw:string|undefined,field:string,row=0,whole=true) => {
+  const label=fieldLabels[field]??field
+  if(!raw?.trim()) throw new EntryError(where(row)+'enter a number for '+label+'.',row,field)
+  if(!/^\d+(?:\.\d+)?$/.test(raw.trim())) throw new EntryError(where(row)+label+' needs a number of 0 or more.',row,field)
   const n=Number(raw)
-  if(!Number.isFinite(n) || (whole && !Number.isSafeInteger(n))) throw Error('Invalid '+label+'.')
+  if(!Number.isFinite(n) || (whole && !Number.isSafeInteger(n))) throw new EntryError(where(row)+label+' needs a whole number.',row,field)
   return n
 }
 export function examRows(rows:Record<string,string>[]):ExamRow[] {
   const seen=new Set<string>()
-  return rows.map(r=>{
-    const {week,mode}=r
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(week??'') || !Number.isFinite(Date.parse(week)) || new Date(week).toISOString().slice(0,10)!==week || (mode!=='in-person'&&mode!=='online')) throw Error('Use a valid week date and an in-person or online mode.')
-    const eligible=amount(r.eligible,'eligible'), participated=amount(r.participated,'participated'), graded=amount(r.graded,'graded'),scoreTotal=amount(r.scoreTotal,'scoreTotal',false)
-    if(seen.has(week+mode)) throw Error('Duplicate week and mode. Provide one aggregate row per mode.')
+  return rows.map((r,i)=>{
+    const row=i+1, {week,mode}=r
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(week??'') || !Number.isFinite(Date.parse(week)) || new Date(week).toISOString().slice(0,10)!==week) throw new EntryError(where(row)+'choose the date for Week.',row,'week')
+    if(mode!=='in-person'&&mode!=='online') throw new EntryError(where(row)+'choose In person or Online for Mode.',row,'mode')
+    const eligible=amount(r.eligible,'eligible',row), participated=amount(r.participated,'participated',row), graded=amount(r.graded,'graded',row),scoreTotal=amount(r.scoreTotal,'scoreTotal',row,false)
+    if(seen.has(week+mode)) throw new EntryError(where(row)+'this week and mode are already in an earlier row. Keep one row for each, a duplicate is not allowed.',row,'mode')
     seen.add(week+mode)
-    if(graded>participated || participated>eligible || scoreTotal>100*graded) throw Error('Expected graded ≤ participated ≤ eligible and scores on a 0–100 scale.')
+    if(participated>eligible) throw new EntryError(where(row)+'Participated can’t be more than Eligible.',row,'participated')
+    if(graded>participated) throw new EntryError(where(row)+'Graded can’t be more than Participated.',row,'graded')
+    if(scoreTotal>100*graded) throw new EntryError(where(row)+'Total score is the sum of percentage scores, so it can’t be more than 100 × Graded.',row,'scoreTotal')
     return {week,mode,eligible,participated,graded,scoreTotal}
   })
 }
 export function progressRows(rows:Record<string,string>[]):ProgressRow[] {
   const seen=new Set<string>()
-  return rows.map(r=>{
-    const group=r.group?.trim(),entered=amount(r.entered,'entered'),progressed=amount(r.progressed,'progressed')
-    if(!group || seen.has(group.toLowerCase()) || progressed>entered) throw Error('Use unique group labels and progression counts no higher than entries.')
+  return rows.map((r,i)=>{
+    const row=i+1, group=r.group?.trim()
+    if(!group) throw new EntryError(where(row)+'enter a name for Group.',row,'group')
+    if(seen.has(group.toLowerCase())) throw new EntryError(where(row)+'“'+group+'” is already in an earlier row. Give each group its own name.',row,'group')
+    const entered=amount(r.entered,'entered',row),progressed=amount(r.progressed,'progressed',row)
+    if(progressed>entered) throw new EntryError(where(row)+'Progressed can’t be more than Entered.',row,'progressed')
     seen.add(group.toLowerCase())
     return {group,entered,progressed}
   })

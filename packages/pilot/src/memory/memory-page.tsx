@@ -26,6 +26,15 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved,onDirty}:{
   onChange(records.map(r=>r.id===active.id?{...r,state,updated:now}:state==='active'&&r.id===active.replaces&&r.scope===active.scope?{...r,state:'archived',updated:now}:r))
   setEditing(null)
  }
+ /** Save the form as a draft, or save and approve it in one step, replacing the version it revises. */
+ const save=(state:'draft'|'active')=>{
+  if(!title.trim()||!body.trim())return
+  const now=new Date().toISOString(),replaces=active?.state==='active'?active.id:active?.replaces
+  const revision:MemoryRecord={id:active?.state==='draft'?active.id:crypto.randomUUID(),title:title.trim(),body:body.trim(),scope,kind,state,updated:now,replaces}
+  onChange([revision,...records.filter(r=>r.id!==revision.id).map(r=>state==='active'&&r.id===replaces&&r.scope===scope?{...r,state:'archived' as const,updated:now}:r)])
+  if(state==='active'){setEditing(null);return}
+  setEditing({id:revision.id});setTitle(revision.title);setBody(revision.body)
+ }
  const remove=()=>{if(!active)return;onChange(records.filter(r=>r.id!==active.id));setEditing(null)}
  const list=records.filter(r=>r.scope===scope&&(show==='archived'?r.state==='archived':r.state!=='archived'))
  const edited=active&&(title!==active.title||body!==active.body||kind!==active.kind)
@@ -36,11 +45,7 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved,onDirty}:{
   <button className="back-link" onClick={()=>{if(dirty)setLeaving(true);else setEditing(null)}}><ArrowLeft size={15} aria-hidden/>All memory</button>
   <div className="memory-edit-head"><h2>{active?'Review memory':'Add memory'}</h2>{active&&<Badge tone={stateTone[active.state]}>{stateLabel[active.state]}</Badge>}</div>
   <p className="memory-sub">{areaLabel[scope]}{active?.state==='draft'?' · Chat won’t use this until it’s approved.':''}</p>
-  <form className="memory-form" onSubmit={e=>{
-   e.preventDefault();if(!title.trim()||!body.trim())return
-   const revision:MemoryRecord={id:active?.state==='draft'?active.id:crypto.randomUUID(),title:title.trim(),body:body.trim(),scope,kind,state:'draft',updated:new Date().toISOString(),replaces:active?.state==='active'?active.id:active?.replaces}
-   onChange([revision,...records.filter(r=>r.id!==revision.id)]);setEditing({id:revision.id});setTitle(revision.title);setBody(revision.body)
-  }}>
+  <form className="memory-form" onSubmit={e=>{e.preventDefault();save('draft')}}>
    <Field label="Title"><Input required maxLength={100} value={title} onChange={e=>setTitle(e.target.value)} placeholder="How to explain exam participation"/></Field>
    <Field label="Type"><Select value={kind} onChange={e=>setKind(e.target.value as RecordKind)}>{['Instruction','Rubric','Example'].map(k=><option key={k}>{k}</option>)}</Select></Field>
    <Field label="What should the assistant reference?" hint="Write a rule, or paste a de-identified example."><TextArea required maxLength={2000} rows={6} value={body} onChange={e=>setBody(e.target.value)}/></Field>
@@ -49,10 +54,10 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved,onDirty}:{
     {active?.state==='draft'&&<Button variant="ghost" onClick={()=>setRemoving(true)}>Discard draft</Button>}
     {active?.state==='archived'&&<Button variant="ghost" onClick={()=>setRemoving(true)}>Delete</Button>}
     <span className="spacer"/>
-    {active?.state==='archived'?<Button onClick={()=>changeState('draft')}>Restore as draft</Button>:<Button variant={active?.state==='draft'?'secondary':'primary'} type="submit" disabled={!title.trim()||!body.trim()||!!active&&!edited}>{active?.state==='active'?'Save as new draft':'Save draft'}</Button>}
-    {active?.state==='draft'&&<Button disabled={!!edited} onClick={()=>changeState('active')}>Approve for chat</Button>}
+    {active?.state==='archived'?<Button onClick={()=>changeState('draft')}>Restore as draft</Button>:<Button variant="secondary" type="submit" disabled={!title.trim()||!body.trim()||!!active&&!edited}>{active?.state==='active'?'Save as new draft':'Save draft'}</Button>}
+    {active?.state==='draft'&&!edited&&<Button onClick={()=>changeState('active')}>Approve for chat</Button>}
+    {active?.state!=='archived'&&(!active||edited)&&<Button disabled={!title.trim()||!body.trim()} onClick={()=>save('active')}>Save and approve</Button>}
    </div>
-   {active?.state==='draft'&&edited&&<p className="memory-hint">Save your changes before approving.</p>}
   </form>
   <ConfirmDialog open={leaving} danger title="Discard your changes?" confirm="Discard changes" text="What you’ve typed here hasn’t been saved." onConfirm={()=>setEditing(null)} onClose={()=>setLeaving(false)}/>
   <ConfirmDialog open={removing} danger title={active?.state==='draft'?'Discard this draft?':'Delete this memory?'} confirm={active?.state==='draft'?'Discard':'Delete'}

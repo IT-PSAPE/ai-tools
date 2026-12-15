@@ -54,7 +54,7 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
      const d=await Promise.race([provider.draft({workspace:thread.workspace,area:thread.area,task:'chat',instruction:value,context:guidance,history:before.map(t=>({prompt:t.prompt,response:t.response}))}),interruption])
      if(!stopped)onFinish(id,{response:d.text,steps:d.steps?.map(s=>({label:s.label,ok:s.ok})),documents:d.artifacts,
        tokens:d.usage?d.usage.inputTokens+d.usage.outputTokens:undefined,guidance:d.guidanceUsed})
-     if(!stopped&&mountedRef.current)setAnnounce('Reply ready')
+     if(!stopped&&mountedRef.current){setAnnounce('');setTimeout(()=>{if(mountedRef.current)setAnnounce('Reply ready')},60)}
    }catch{if(!stopped)onFinish(id,{failed:true})}
    finally{clearTimeout(handle);running.delete(id);if(mountedRef.current)setPending(null)}
  }
@@ -71,19 +71,22 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
   <MenuPopup side="top">
    <MenuItem onClick={onImages}><ImageIcon size={16} aria-hidden/>Create an image</MenuItem>
    <MenuItem onClick={onMemory} title={memoryTitles.join(' · ')||undefined}><Brain size={16} aria-hidden/>Memory and guidance{memoryTitles.length>0&&<span className="menu-meta">{memoryTitles.length} in use</span>}</MenuItem>
-   {isMoed&&<>
-    <Menu.Separator className="ui-menu-sep"/>
-    <Menu.Group><Menu.GroupLabel className="ui-menu-label">Topic for memory and guidance</Menu.GroupLabel>
-     <Menu.RadioGroup value={thread.area} onValueChange={v=>setArea(v as Area)}>
-      {(['exam','education'] as Area[]).map(a=><Menu.RadioItem key={a} value={a} className="ui-menu-item">{a==='exam'?<ChartNoAxesCombined size={16} aria-hidden/>:<BookOpen size={16} aria-hidden/>}{areaLabel[a]}<Menu.RadioItemIndicator className="ui-menu-check"><Check size={15} aria-hidden/></Menu.RadioItemIndicator></Menu.RadioItem>)}
-     </Menu.RadioGroup>
-    </Menu.Group>
-   </>}
+  </MenuPopup>
+ </Menu.Root>
+ const TopicIcon=thread.area==='education'?BookOpen:ChartNoAxesCombined
+ const topic=isMoed&&<Menu.Root>
+  <Menu.Trigger className="ui-chip" aria-label={'Topic: '+areaLabel[thread.area]} title="The topic picks which memory and guidance the reply follows"><TopicIcon size={14} aria-hidden/>{areaLabel[thread.area]}</Menu.Trigger>
+  <MenuPopup side="top">
+   <Menu.Group><Menu.GroupLabel className="ui-menu-label">Topic for memory and guidance</Menu.GroupLabel>
+    <Menu.RadioGroup value={thread.area} onValueChange={v=>setArea(v as Area)}>
+     {(['exam','education'] as Area[]).map(a=><Menu.RadioItem key={a} value={a} className="ui-menu-item">{a==='exam'?<ChartNoAxesCombined size={16} aria-hidden/>:<BookOpen size={16} aria-hidden/>}{areaLabel[a]}<Menu.RadioItemIndicator className="ui-menu-check"><Check size={15} aria-hidden/></Menu.RadioItemIndicator></Menu.RadioItem>)}
+    </Menu.RadioGroup>
+   </Menu.Group>
   </MenuPopup>
  </Menu.Root>
  const composer=<Composer.Root onSubmit={e=>{e.preventDefault();void draft(prompt.trim())}}>
   <Composer.Input ref={input} aria-label="Message" placeholder={'Ask '+(isMoed?'MOED':'MoEV')+' anything'} value={prompt} maxLength={2000} onChange={e=>setPrompt(e.target.value)}/>
-  <Composer.Bar tools={tools}>{live?<button type="button" className="ui-send" aria-label="Stop reply" title="Stop reply" onClick={stop}><Square size={13} fill="currentColor" aria-hidden/></button>
+  <Composer.Bar tools={<>{tools}{topic}</>}>{live?<button type="button" className="ui-send" aria-label="Stop reply" title="Stop reply" onClick={stop}><Square size={13} fill="currentColor" aria-hidden/></button>
    :<Composer.Send disabled={!prompt.trim()||waiting}/>}</Composer.Bar>
  </Composer.Root>
 
@@ -128,7 +131,7 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
        </form>}
       </div>}
       {(t.id===pending||!t.response&&!t.failed)&&<p className="reply-pending" role="status"><span className="dots" aria-hidden><i/><i/><i/></span>Preparing a reply…</p>}
-      {t.failed&&<div className="reply-failed" role="status">{t.stopped?'You stopped this reply.':'The reply didn’t finish.'} <Button variant="secondary" size="sm" onClick={()=>void draft(t.prompt,t)}>Retry</Button></div>}
+      {t.failed&&<div className="reply-failed" role="status">{t.stopped?'You stopped this reply.':'The reply didn’t finish.'} <Button variant="secondary" size="sm" disabled={!!live} title={live?'Wait for the current reply to finish':undefined} onClick={()=>void draft(t.prompt,t)}>Retry</Button></div>}
      </li>)}
     </ol>
     <div ref={end}/>

@@ -27,6 +27,7 @@ function sampleArtwork(workspace:Workspace,aspect:Aspect,style:number){
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 900 900" preserveAspectRatio="xMidYMid slice"><defs><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter></defs><rect width="900" height="900" fill="${base}"/>${art}<rect width="900" height="900" filter="url(#n)" opacity=".12" style="mix-blend-mode:soft-light"/></svg>`
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
 }
+const viewerTitle=(prompt:string)=>{const words=prompt.replace(/^(create|make|design|draw)\s+(an?\s+)?/i,'').split(/\s+/).slice(0,6).join(' ').replace(/[.,;:]$/,'');return words?words[0].toUpperCase()+words.slice(1)+(prompt.split(/\s+/).length>6?'…':''):'Image'}
 type LocalReference={name:string;url:string}
 const types=['image/png','image/jpeg','image/webp']
 function styleFor(item:ImageTrial){
@@ -40,7 +41,9 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
  const [ready,setReady]=useState('')
  const pendingCount=images.filter(i=>i.pending).length
  const wasPending=useRef(pendingCount)
- useEffect(()=>{if(wasPending.current>pendingCount)setReady('Image ready');wasPending.current=pendingCount},[pendingCount])
+ useEffect(()=>{let t:ReturnType<typeof setTimeout>|undefined
+  if(wasPending.current>pendingCount){setReady('');t=setTimeout(()=>setReady('Image ready'),60)}
+  wasPending.current=pendingCount;return()=>clearTimeout(t)},[pendingCount])
  const [prompt,setPrompt]=useState('')
  const [aspect,setAspect]=useState<Aspect>('square')
  const [style,setStyle]=useState('')
@@ -137,7 +140,7 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
        <img src={art(selected)} alt={'Image for: '+selected.prompt}/>
       </div>
       <aside className="viewer-panel">
-       <div className="viewer-head"><Dialog.Title className="viewer-title">Image</Dialog.Title><Dialog.Close className="ui-icon-btn" aria-label="Close image"><X size={18} aria-hidden/></Dialog.Close></div>
+       <div className="viewer-head"><Dialog.Title className="viewer-title">{viewerTitle(selected.prompt)}</Dialog.Title><Dialog.Close className="ui-icon-btn" aria-label="Close image"><X size={18} aria-hidden/></Dialog.Close></div>
        <Dialog.Description className="viewer-prompt">{selected.prompt}</Dialog.Description>
        <dl className="viewer-meta">
         <div><dt>Format</dt><dd>{formats[selected.aspect].title} · {formats[selected.aspect].ratio}</dd></div>

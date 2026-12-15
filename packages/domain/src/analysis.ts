@@ -105,13 +105,16 @@ export function funnelSummary(rows:FunnelRow[],stages=pilotStages){
 export type EducationRow={week:string;cohort:string;expected:number;attended:number;due:number;submitted:number}
 export function educationRows(rows:Record<string,string>[]):EducationRow[]{
   const seen=new Set<string>()
-  return rows.map(r=>{
-    const week=r.week?.trim()??'',cohort=r.cohort?.trim()??''
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(week)||new Date(week).toString()==='Invalid Date'||!cohort)throw Error('Each education row needs a valid week date and a class name.')
-    if(seen.has(week+cohort.toLowerCase()))throw Error('Duplicate week and class.')
+  return rows.map((r,i)=>{
+    const row='Row '+(i+1)+': ',week=r.week?.trim()??'',cohort=r.cohort?.trim()??''
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(week)||new Date(week).toString()==='Invalid Date')throw Error(row+'write Week as a date, like 2026-12-01.')
+    if(!cohort)throw Error(row+'enter a name for Class.')
+    if(seen.has(week+cohort.toLowerCase()))throw Error(row+cohort+' already has a row for that week. Keep one row for each class and week.')
     seen.add(week+cohort.toLowerCase())
-    const expected=whole(r.expected,'expected'),attended=whole(r.attended,'attended'),due=whole(r.due,'due'),submitted=whole(r.submitted,'submitted')
-    if(attended>expected||submitted>due)throw Error('Attended and submitted cannot exceed expected and due.')
+    const n=(v:string|undefined,label:string)=>{try{return whole(v,label)}catch{throw Error(row+'enter a whole number for '+label+'.')}}
+    const expected=n(r.expected,'Expected'),attended=n(r.attended,'Attended'),due=n(r.due,'Assignments due'),submitted=n(r.submitted,'Submitted')
+    if(attended>expected)throw Error(row+'Attended can’t be more than Expected.')
+    if(submitted>due)throw Error(row+'Submitted can’t be more than Assignments due.')
     return {week,cohort,expected,attended,due,submitted}
   })
 }

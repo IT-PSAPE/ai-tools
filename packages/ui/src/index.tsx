@@ -2,7 +2,7 @@ import {cloneElement,useEffect,useId,useRef,useState,type ComponentPropsWithoutR
 import {Dialog} from '@base-ui/react/dialog'
 import {Menu} from '@base-ui/react/menu'
 import {Popover} from '@base-ui/react/popover'
-import {ArrowDown,ArrowUp,CircleAlert as AlertIcon,Minus,TriangleAlert} from 'lucide-react'
+import {ArrowDown,ArrowUp,CircleAlert as AlertIcon,CircleCheck,Minus,TriangleAlert} from 'lucide-react'
 import './theme.css'
 
 export {Dialog,Menu,Popover}
@@ -10,7 +10,7 @@ export {Composer} from './composer'
 export {
   ArrowLeft,ArrowUp,BookOpen,ChartNoAxesCombined,Check,ChevronDown,ChevronRight,CircleAlert,ClipboardCheck,Copy,Download,Ellipsis,FileText,
   FolderPlus,GraduationCap,Image as ImageIcon,Leaf,MessageSquare,PanelLeftClose,PanelLeftOpen,PanelRight,PencilLine,Pin,PinOff,Plus,RectangleHorizontal,
-  RectangleVertical,RotateCcw,Settings2,Sparkles,Square,SquarePen,ThumbsUp,Trash2,Upload,UserRound,Wand2,Wrench,X,Archive,ArchiveRestore,Folder,FolderOpen,Brain,
+  RectangleVertical,RotateCcw,Settings2,Sparkles,Square,SquarePen,ThumbsUp,Trash2,Upload,UserRound,Wand2,Wrench,X,Archive,ArchiveRestore,Folder,FolderOpen,Brain,Undo2,CalendarDays,
 } from 'lucide-react'
 
 type Variant='primary'|'secondary'|'ghost'|'danger'
@@ -31,7 +31,7 @@ export function Input(props:ComponentPropsWithRef<'input'>){return <input {...pr
 export function TextArea(props:ComponentPropsWithRef<'textarea'>){return <textarea {...props} className={'ui-input'+(props.className?' '+props.className:'')}/>}
 export function Select(props:ComponentPropsWithRef<'select'>){return <select {...props} className={'ui-input'+(props.className?' '+props.className:'')}/>}
 export function Badge({tone,children}:{tone?:'accent'|'highlight'|'warn';children:ReactNode}){return <span className="ui-badge" data-tone={tone}>{children}</span>}
-export function Alert({tone,children}:{tone?:'danger';children:ReactNode}){const Icon=tone==='danger'?AlertIcon:TriangleAlert;return <p role="alert" className="ui-alert" data-tone={tone}><Icon size={16} aria-hidden/><span>{children}</span></p>}
+export function Alert({tone,children}:{tone?:'danger'|'ok';children:ReactNode}){const Icon=tone==='danger'?AlertIcon:tone==='ok'?CircleCheck:TriangleAlert;return <p role={tone==='ok'?'status':'alert'} className="ui-alert" data-tone={tone}><Icon size={16} aria-hidden/><span>{children}</span></p>}
 export function EmptyState({title,children,action,icon}:{title:string;children?:ReactNode;action?:ReactNode;icon?:ReactNode}){return <div className="ui-empty">{icon&&<span className="ui-empty-icon" aria-hidden>{icon}</span>}<strong>{title}</strong>{children&&<p>{children}</p>}{action}</div>}
 
 /** Single-choice control with radio semantics. */

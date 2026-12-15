@@ -4,17 +4,22 @@ import {Alert,Button,Dialog,Field,IconButton,TextArea,X} from '@psape/ui'
 import type {ReactNode} from 'react'
 
 /** The one place a work page reports a problem: a full-width strip under the page header. */
-export function PageAlert({children,tone='danger',action,onDismiss}:{children:ReactNode;tone?:'danger'|'warn';action?:ReactNode;onDismiss?:()=>void}){
-  return <div className="work-banner" data-tone={tone}><Alert tone={tone==='danger'?'danger':undefined}>{children}</Alert>{action}
+export function PageAlert({children,tone='danger',action,onDismiss}:{children:ReactNode;tone?:'danger'|'warn'|'ok';action?:ReactNode;onDismiss?:()=>void}){
+  return <div className="work-banner" data-tone={tone}><Alert tone={tone==='warn'?undefined:tone}>{children}</Alert>{action}
     {onDismiss&&<IconButton size="sm" label="Dismiss" onClick={onDismiss}><X size={15} aria-hidden/></IconButton>}</div>
 }
 export const pct=(n:number|null)=>n===null?'—':(Math.round(n*10)/10).toFixed(1)+'%'
 export const dateLabel=(iso:string)=>new Date(iso+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
-export function parseCsv<T>(csv:string,validate:(r:Record<string,string>[])=>T):T {
+export function parseCsv<T>(csv:string,validate:(r:Record<string,string>[])=>T,headers?:Record<string,string>):T {
   if(csv.length>250_000) throw Error('Use a CSV under 250 KB.')
-  const result=Papa.parse<Record<string,string>>(csv,{header:true,skipEmptyLines:'greedy',transformHeader:h=>h.trim()})
+  const result=Papa.parse<Record<string,string>>(csv,{header:true,skipEmptyLines:'greedy',transformHeader:h=>{const k=h.trim();return headers?.[k.toLowerCase()]??k}})
   if(result.errors.length || !result.data.length) throw Error('The CSV needs a header row and at least one data row.')
   return validate(result.data)
+}
+
+export function downloadText(name:string,text:string){
+  const url=URL.createObjectURL(new Blob([text],{type:'text/csv'}))
+  const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 
 export async function exportWord(title:string,body:string) {
@@ -27,7 +32,7 @@ export async function exportWord(title:string,body:string) {
 }
 
 /** Paste or edit CSV data in a dialog. Nothing changes until the rows pass validation. */
-export function CsvDialog({open,title,columns,current,sample,onApply,onClose}:{open:boolean;title:string;columns:string;current:string;sample:string;onApply:(csv:string)=>void;onClose:()=>void}) {
+export function CsvDialog({open,title,columns,current,sample,template,onApply,onClose}:{open:boolean;title:string;columns:string;current:string;sample:string;template?:{name:string;csv:string};onApply:(csv:string)=>void;onClose:()=>void}) {
   const [csv,setCsv]=useState(current)
   const [error,setError]=useState('')
   const file=useRef<HTMLInputElement>(null)
@@ -43,7 +48,7 @@ export function CsvDialog({open,title,columns,current,sample,onApply,onClose}:{o
   return <Dialog.Root open={open} onOpenChange={o=>{if(!o)onClose()}}>
     <Dialog.Portal><Dialog.Backdrop className="ui-backdrop ui-backdrop-top" forceRender/><Dialog.Popup className="ui-dialog csv-dialog">
       <Dialog.Title className="ui-dialog-title">{title}</Dialog.Title>
-      <Dialog.Description className="ui-dialog-text">Choose a CSV file or paste rows with these columns: {columns}.</Dialog.Description>
+      <Dialog.Description className="ui-dialog-text">Choose a CSV file or paste rows with these columns: {columns}.{template&&<> <button type="button" className="csv-template" onClick={()=>downloadText(template.name,template.csv)}>Download a template</button> to fill in.</>}</Dialog.Description>
       <form onSubmit={e=>{e.preventDefault();try{onApply(csv);onClose()}catch(err){setError(err instanceof Error?err.message:'The CSV couldn’t be read.')}}} style={{marginTop:16}}>
         <Field label="CSV rows"><TextArea rows={8} spellCheck={false} className="mono" value={csv} onChange={e=>{setCsv(e.target.value);setError('')}}/></Field>
         {error&&<Alert tone="danger">{error}</Alert>}

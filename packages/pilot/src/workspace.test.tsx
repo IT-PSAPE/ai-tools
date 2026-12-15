@@ -18,7 +18,8 @@ async function inAddMenu<T>(user:User,read:()=>T){
  return value
 }
 const memoryInUse=(user:User)=>inAddMenu(user,()=>screen.getByRole('menuitem',{name:/Memory and guidance/}).querySelector('.menu-meta')?.textContent??'')
-const topic=(user:User)=>inAddMenu(user,()=>screen.getAllByRole('menuitemradio').find(r=>r.getAttribute('aria-checked')==='true')?.textContent??'')
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const topic=async(_user:User)=>screen.getByRole('button',{name:/^Topic: /}).textContent??''
 
 it('has two standalone app shells with no cross-app switcher',()=>{
  const first=render(<App workspace="moev"/>)
@@ -50,9 +51,10 @@ it('separates memory by app and area and only uses approved entries',async()=>{
  first.unmount()
  render(<App workspace="moed"/>)
  expect(await memoryInUse(user)).toBe('1 in use')
- await user.click(screen.getByRole('button',{name:'Add'}))
+ await user.click(screen.getByRole('button',{name:'Topic: Exam'}))
  fireEvent.click(await screen.findByRole('menuitemradio',{name:/Education/}))
  await user.keyboard('{Escape}')
+ await waitFor(()=>expect(screen.queryByRole('menu')).toBeNull())
  expect(await topic(user)).toBe('Education')
  expect(await memoryInUse(user)).toBe('')
 })
@@ -220,16 +222,25 @@ it('edits the workbook in table view and holds export back while an entry is wro
  const numberCell=cells.find(c=>c.inputMode==='decimal')!
  const original=numberCell.value
  fireEvent.change(numberCell,{target:{value:'-5'}})
- expect(await screen.findByRole('button',{name:'Reset to template'})).toBeTruthy()
+ // The problem names the row and column in plain words, and marks that cell.
+ expect(await screen.findByText(/^Row 1: .+ needs a number/)).toBeTruthy()
+ expect(numberCell.getAttribute('aria-invalid')).toBe('true')
  await user.click(screen.getByRole('button',{name:'Export'}))
  expect(await screen.findByText('Fix the entries to export')).toBeTruthy()
- for(const item of screen.getAllByRole('menuitem'))expect(item.getAttribute('aria-disabled')).toBe('true')
+ expect(screen.getByRole('menuitem',{name:/Report/}).getAttribute('aria-disabled')).toBe('true')
+ expect(screen.getByRole('menuitem',{name:/Workbook/}).getAttribute('aria-disabled')).toBe('true')
  await user.keyboard('{Escape}')
  fireEvent.change(numberCell,{target:{value:original}})
- await waitFor(()=>expect(screen.queryByRole('button',{name:'Reset to template'})).toBeNull())
+ await waitFor(()=>expect(screen.queryByText(/^Row 1:/)).toBeNull())
+ // Week is a date field and Mode a choice, so nobody types codes.
+ expect((screen.getByLabelText('Week, row 1') as HTMLInputElement).type).toBe('date')
+ expect(screen.getByRole('combobox',{name:'Mode, row 1'})).toBeTruthy()
+ // A new empty row waits quietly until it is filled in.
  const before=screen.getAllByRole('textbox',{name:/, row/}).length
  await user.click(screen.getByRole('button',{name:'Add row'}))
  expect(screen.getAllByRole('textbox',{name:/, row/}).length).toBeGreaterThan(before)
+ expect(screen.getByText('Empty rows are left out until you fill them in.')).toBeTruthy()
+ expect(screen.queryByText(/^Row \d+:/)).toBeNull()
 })
 
 it('asks before closing Settings with unsaved memory edits',async()=>{

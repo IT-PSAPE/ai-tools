@@ -5,6 +5,8 @@
 :root,[data-app]{
   --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --font-display:var(--font);
+  --t-3xl:44px;
+  --field-h:var(--control-h);
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   /* Type scale */
   --t-xs:12px;--t-sm:13px;--t-base:15px;--t-md:16px;--t-lg:19px;--t-xl:26px;--t-2xl:34px;
@@ -29,7 +31,7 @@
 }
 /* MoEV: bright, fruity, leaves. Leaf green carries actions, mango marks highlights, berry is the third colour. Rounded display type. */
 [data-app=moev]{
-  --font-display:ui-rounded,"SF Pro Rounded","Nunito","Varela Round",var(--font);
+  --font-display:"Nunito Variable","Nunito",ui-rounded,"SF Pro Rounded",var(--font);
   --bg:#fcfcf6;--surface:#ffffff;--sunken:#f3f5ea;--hover:#e9eedf;--line:#e3e8d8;--line-strong:#cad3bc;
   --ink:#18241a;--ink-2:#465443;--ink-3:#5f6b5b;
   --accent:#2d7438;--accent-hover:#25632f;--accent-ink:#ffffff;--accent-soft:#e2f0dc;--accent-text:#235c2c;
@@ -40,13 +42,13 @@
 }
 /* MOED: white and ministry blue, with gold for highlights and rules. Serif display type for a formal voice. */
 [data-app=moed]{
-  --font-display:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+  --font-display:"Source Serif 4 Variable","Source Serif 4","Iowan Old Style",Georgia,serif;
   --bg:#ffffff;--surface:#ffffff;--sunken:#f3f6fb;--hover:#e8edf7;--line:#e1e7f1;--line-strong:#c8d2e3;
   --ink:#0e1b33;--ink-2:#425069;--ink-3:#5d6a82;
   --accent:#1f4c9c;--accent-hover:#193f84;--accent-ink:#ffffff;--accent-soft:#e5edfa;--accent-text:#1a4189;
   --highlight:#c8962a;--highlight-soft:#fbf2dc;--highlight-text:#7d5a10;
   --tertiary:#2b7a9e;--tertiary-soft:#e3f1f7;
-  --hero-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 800'%3E%3Cg fill='none' stroke='%23c8962a' stroke-width='1.2'%3E %3Ccircle cx='600' cy='330' r='236' stroke-opacity='.26'/%3E%3Ccircle cx='600' cy='330' r='252' stroke-opacity='.14'/%3E %3Cpath d='M420 640h360' stroke-opacity='.3'/%3E%3C/g%3E%3Cg fill='%231f4c9c' fill-opacity='.05'%3E%3Ccircle cx='600' cy='330' r='220'/%3E%3C/g%3E %3Cg fill='%23c8962a' fill-opacity='.45'%3E%3Ccircle cx='600' cy='94' r='3.5'/%3E%3Ccircle cx='836' cy='330' r='2.5'/%3E%3Ccircle cx='364' cy='330' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
+  --hero-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 800'%3E%3Cg fill='none' stroke='%23c8962a' stroke-width='1.2'%3E %3Ccircle cx='600' cy='250' r='150' stroke-opacity='.3'/%3E%3Ccircle cx='600' cy='250' r='162' stroke-opacity='.16'/%3E %3Cpath d='M420 640h360' stroke-opacity='.3'/%3E%3C/g%3E%3Cg fill='%231f4c9c' fill-opacity='.05'%3E%3Ccircle cx='600' cy='250' r='140'/%3E%3C/g%3E %3Cg fill='%23c8962a' fill-opacity='.45'%3E%3Ccircle cx='600' cy='88' r='3.5'/%3E%3Ccircle cx='762' cy='250' r='2.5'/%3E%3Ccircle cx='438' cy='250' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
   --shadow-md:0 2px 6px rgb(14 27 51 / 5%),0 8px 24px rgb(14 27 51 / 7%);
 }
 html,body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:var(--t-base);line-height:1.5;-webkit-font-smoothing:antialiased;font-synthesis:none}
@@ -125,7 +127,7 @@ html,body{background:var(--bg);color:var(--ink);font-family:var(--font);font-siz
 .ui-field{display:grid;gap:6px;min-width:0}
 .ui-field-label{font-size:var(--t-sm);font-weight:600;color:var(--ink)}
 .ui-field-hint{font-size:var(--t-xs);color:var(--ink-3)}
-.ui-input{width:100%;min-width:0;height:40px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:inherit;font-size:var(--t-base);transition:border-color .15s var(--ease)}
+.ui-input{width:100%;min-width:0;height:var(--field-h);padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:inherit;font-size:var(--t-base);transition:border-color .15s var(--ease)}
 textarea.ui-input{height:auto;padding:10px 12px;line-height:1.55;resize:vertical}
 select.ui-input{appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23667' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;cursor:pointer}
 .ui-input:hover{border-color:color-mix(in srgb,var(--ink-3) 50%,var(--line-strong))}
@@ -161,6 +163,7 @@ select.ui-input{appearance:none;padding-right:34px;background-image:url("data:im
 .ui-empty p{font-size:var(--t-sm);max-width:340px}
 .ui-alert{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:var(--r-md);background:var(--warn-soft);color:var(--warn-text);font-size:var(--t-sm)}
 .ui-alert[data-tone=danger]{background:var(--danger-soft);color:var(--danger)}
+.ui-alert[data-tone=ok]{background:var(--accent-soft);color:var(--accent-text)}
 .ui-alert svg{flex:none;margin-top:2px}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
