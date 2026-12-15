@@ -42,7 +42,7 @@ export function LessonFeedback({model,guidance=[],header,review:held,onReview,on
  const review=held??emptyReview()
  const {lesson,editing,rows}=review
  const change=(fn:(r:LessonReview)=>LessonReview)=>onReview(r=>fn(r??emptyReview()))
- const setLesson=(value:string)=>change(r=>({...r,lesson:value,rows:r.rows.map(x=>x.reason?{...x,reason:undefined}:x)}))
+ const setLesson=(value:string)=>{setNotice('');change(r=>({...r,lesson:value,rows:r.rows.map(x=>x.reason?{...x,reason:undefined}:x)}))}
  const setEditing=(value:boolean)=>change(r=>({...r,editing:value}))
  const setRows=(next:Row[]|((rows:Row[])=>Row[]))=>change(r=>({...r,rows:typeof next==='function'?next(r.rows):next}))
  const [scoring,setScoring]=useState(false)

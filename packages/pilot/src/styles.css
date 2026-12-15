@@ -76,7 +76,7 @@ h1,h2{font-family:var(--font-display)}
 .canvas-hero h1,.canvas-hero h2{font-family:var(--font-display);font-size:var(--t-2xl);font-weight:650;letter-spacing:-.025em;line-height:1.15;text-align:center;text-wrap:balance}
 .canvas-hero>.ui-composer,.canvas-hero>.work-banner{width:min(var(--column),100%)}
 .canvas-hero>.brand-mark{margin-bottom:calc(var(--s2) * -1)}
-.canvas-scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable}
+.canvas-scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable both-edges}
 .column{width:min(var(--column),calc(100% - 40px));margin:0 auto}
 .canvas-dock{position:relative;flex:none;padding:var(--s2) 0 var(--s4);background:var(--bg)}
 .canvas-dock::before{content:'';position:absolute;inset:auto 0 100%;height:20px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
@@ -207,7 +207,7 @@ a.ui-btn{text-decoration:none}
 .meter-cell>span{text-align:right}
 
 /* BB feedback: the lesson response is the page, the checklist sits beside it as one list. */
-.review{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,380px);gap:var(--s8);align-items:start;padding-inline:var(--gutter);max-width:calc(1200px + var(--gutter) * 2)}
+.review{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,380px);gap:var(--s8);align-items:start;padding-inline:var(--gutter) max(var(--gutter),calc(100% - 1200px - var(--gutter)))}
 .review-doc{position:sticky;top:var(--s6);display:flex;flex-direction:column;max-height:calc(100dvh - var(--header-h) - 48px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);overflow:hidden}
 .doc-toolbar{display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:0 var(--s4) 0 var(--s8);border-bottom:1px solid var(--line)}
 .doc-toolbar h2{flex:1;font-family:var(--font);font-size:var(--t-md);font-weight:650}
@@ -269,8 +269,10 @@ select.cell-input{min-width:130px}
 .entry-table tr[data-blank] .cell-input{background-color:var(--sunken)}
 .entry-foot{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s3)}
 .entry-hint{font-size:var(--t-xs);color:var(--ink-3)}
-.edit-card .entry-table{padding:var(--s4)}
-.edit-card .table-scroll{border:0}
+.edit-card{overflow:hidden;padding:0}
+.edit-card .entry-table{padding:0 0 var(--s4)}
+.edit-card .table-scroll{border:0;border-radius:0}
+.edit-card .entry-foot{padding-inline:var(--s4)}
 .edit-actions{display:flex;justify-content:flex-end;gap:var(--s2)}
 .entry-table tr:has([aria-invalid=true]) td{background:color-mix(in srgb,var(--warn-soft) 50%,transparent)}
 .workbook-stage{position:relative;flex:1;min-width:0;min-height:0}
@@ -358,7 +360,7 @@ select.cell-input{min-width:130px}
 [data-app=moev] .ui-empty-icon{background:var(--highlight-soft);color:var(--highlight-text)}
 
 /* ---------- Small screens ---------- */
-@media (max-width:1100px){
+@container main (max-width:860px){
  .review{grid-template-columns:1fr;gap:var(--s6)}
  .review-doc{position:static;max-height:none}
  textarea.lesson-input{min-height:220px}
@@ -372,7 +374,6 @@ select.cell-input{min-width:130px}
  .page-title{--title-inset:var(--s1)}
  .hide-sm{display:none}
  .page-title{font-size:var(--t-md)}
- .data-table thead th:not(:first-child){text-align:right}
  .memory-actions .spacer{display:none}
  .memory-actions>.ui-btn{flex:1 1 auto}
  .canvas-hero{justify-content:safe flex-end;padding:var(--s4) var(--s4) var(--s4);background-position:center 30%}
@@ -399,11 +400,6 @@ select.cell-input{min-width:130px}
  .work-body{padding:var(--s4) var(--gutter) var(--s8)}
  /* 16px fields keep phones from zooming in when a field is tapped. */
  .ui-input{font-size:16px}
- .stat-row{grid-template-columns:1fr}
- .stat-row>.ui-stat+.ui-stat{border-left:0;border-top:1px solid var(--line)}
- .data-table th,.data-table td{padding-inline:var(--s3)}
- .meter-cell{grid-template-columns:auto;justify-items:end;justify-content:end;gap:2px}
- .meter-cell>.ui-bar{display:none}
  .settings{inset:auto 0 0;left:0;top:auto;translate:none;width:100%;height:92dvh;grid-template-columns:1fr;grid-template-rows:auto 1fr;border-radius:var(--r-xl) var(--r-xl) 0 0}
  .settings{transition:translate .22s var(--ease),opacity .18s var(--ease)}
  .settings[data-starting-style],.settings[data-ending-style]{translate:0 100%;scale:1;opacity:1}
@@ -450,6 +446,12 @@ select.cell-input{min-width:130px}
 
 /* When the page area is narrow (a phone, or a tablet with the sidebar open), header actions become icons so the title keeps its room. */
 @container main (max-width:760px){
+ .stat-row{grid-template-columns:1fr}
+ .stat-row>.ui-stat+.ui-stat{border-left:0;border-top:1px solid var(--line)}
+ .data-table th,.data-table td{padding-inline:var(--s3)}
+ .meter-cell{grid-template-columns:auto;justify-items:end;justify-content:end;gap:2px}
+ .meter-cell>.ui-bar{display:none}
+ .data-table thead th:not(:first-child){text-align:right}
  .hide-sm{display:none}
  .page-header .ui-btn:has(>.hide-sm){width:var(--control-h);padding:0;justify-content:center;border-radius:50%;background:transparent;border-color:transparent;color:var(--ink-2)}
  .page-header .ui-btn:has(>.hide-sm):hover:not(:disabled){background:var(--hover);color:var(--ink)}

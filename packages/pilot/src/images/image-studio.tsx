@@ -32,6 +32,8 @@ const viewerTitle=(prompt:string)=>{const words=prompt.replace(/^(create|make|de
 type LocalReference={name:string;url:string}
 // The reference image stays while the app is open, so moving between pages keeps it. The look is saved in this browser.
 let keptReference:LocalReference|null=null
+// The prompt being written is kept too, like chat keeps unsent text.
+let keptPrompt=''
 const types=['image/png','image/jpeg','image/webp']
 function styleFor(item:ImageTrial){
  const preset=starters.findIndex(s=>s.prompt===item.prompt)
@@ -47,7 +49,8 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
  useEffect(()=>{let t:ReturnType<typeof setTimeout>|undefined
   if(wasPending.current>pendingCount){setReady('');t=setTimeout(()=>setReady('Image ready'),60)}
   wasPending.current=pendingCount;return()=>clearTimeout(t)},[pendingCount])
- const [prompt,setPrompt]=useState('')
+ const [prompt,setPrompt]=useState(()=>keptPrompt)
+ useEffect(()=>{keptPrompt=prompt},[prompt])
  const [aspect,setAspect]=useState<Aspect>(()=>loadLocal('image-aspect',workspace,(v):v is Aspect=>typeof v==='string'&&v in formats,()=>'square'))
  const [style,setStyle]=useState(()=>loadLocal('image-style',workspace,(v):v is string=>typeof v==='string'&&v.length<=350,()=>''))
  useEffect(()=>{saveLocal('image-aspect',workspace,aspect)},[workspace,aspect])

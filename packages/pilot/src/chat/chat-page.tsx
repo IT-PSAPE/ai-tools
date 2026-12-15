@@ -26,7 +26,7 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
  thread:Thread;header?:(title:string)=>ReactNode;guidance?:string;memoryTitles:string[];onMemory:()=>void;onImages:()=>void;setArea:(area:Area)=>void;
  onTurn:(turn:Turn)=>void;onFinish:(id:string,update:Partial<Turn>)=>void;provider?:DraftProvider;live?:boolean;modelLabel?:string;timeoutMs?:number;onFeedback?:SaveFeedback;initialPrompt?:string;memorySaved?:boolean
 }) {
- const [prompt,setPromptState]=useState(()=>initialPrompt||drafts.get(thread.id)||'')
+ const [prompt,setPromptState]=useState(()=>drafts.get(thread.id)||initialPrompt||'')
  const setPrompt=(v:string)=>{drafts.set(thread.id,v);setPromptState(v)}
  const [announce,setAnnounce]=useState('')
  const [pending,setPending]=useState<null|string>(null)

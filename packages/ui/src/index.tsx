@@ -55,7 +55,7 @@ export function Stat({label,value,note,delta}:{label:string;value:string;note?:R
   return <div className="ui-stat">
     <span className="ui-stat-label">{label}</span>
     <span className="ui-stat-value">{value}</span>
-    {(dir||note)&&<span className="ui-stat-note">{dir&&<Delta value={delta!}/>} {note}</span>}
+    {(dir||note)&&<span className="ui-stat-note">{dir&&<Delta value={delta!}/>}{dir&&note?' ':null}{note}</span>}
   </div>
 }
 export function Delta({value}:{value:number}){

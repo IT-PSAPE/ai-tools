@@ -54,7 +54,7 @@ function toRows(app:Workspace,data:Data):Value[][]{
  }
  if(tab.data?.length)tab.data.forEach((row,r)=>row?.forEach((cell,c)=>save(r,c,cell)))
  else tab.celldata?.forEach(cell=>save(cell.r,cell.c,cell.v))
- if(headings(app).some((k,i)=>grid.get(0)?.get(i)!==k))throw Error('The column headings on Entries changed. Put back the original headings, or reset to the template.')
+ if(headings(app).some((k,i)=>grid.get(0)?.get(i)!==k))throw Error('The column headings on Entries changed. Undo your last change (Ctrl+Z), or reset to the template.')
  return [...grid.entries()].filter(([r])=>r>0).sort(([a],[b])=>a-b).map(([,row])=>col.map((_,i)=>row.get(i)??''))
 }
 async function downloadXlsx(app:Workspace,rows:Value[][]){
@@ -99,7 +99,13 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    if(c>=columns(workspace).length){setLocked('Only the entry columns are kept. Add notes in chat or in the exported workbook.');return false}
    return true
   },
-  beforePaste:()=>{if(activeSheet.current!=='Entries'){setLocked('The Summary sheet works itself out from Entries, so it can’t be edited.');return false}return true},
+  beforePaste:(selection?:{row:number[];column:number[]}[],content?:string)=>{
+   if(activeSheet.current!=='Entries'){setLocked('The Summary sheet works itself out from Entries, so it can’t be edited.');return false}
+   const at=selection?.[0],lines=(content??'').replace(/\r?\n$/,'').split(/\r?\n/),width=Math.max(1,...lines.map(l=>l.split('\t').length))
+   if(at&&at.row[0]===0){setLocked('The column headings stay as they are. Paste into the rows under them.');return false}
+   if(at&&at.column[0]+Math.max(width,at.column[1]-at.column[0]+1)>columns(workspace).length){setLocked('Only the entry columns are kept, so this paste would go past them.');return false}
+   return true
+  },
   beforeAddSheet:()=>{setLocked('This workbook keeps two sheets: Entries and Summary.');return false},
   beforeDeleteSheet:()=>{setLocked('This workbook keeps two sheets: Entries and Summary.');return false},
   beforeUpdateSheetName:()=>false,
@@ -211,7 +217,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
     <div className="workbook-main">
      {small&&<div className="workbook-bar">{viewSwitch}</div>}
      {view==='table'?<EntryTable columns={tableColumns(workspace)} rows={tableRows} onRows={editTable} problem={problem??undefined} maxRows={maxRows}/>:
-     <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo','|','bold','italic']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit hooks={hooks} onChange={update}/></div>}
+     <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo']} cellContextMenu={['copy','paste','|','clear']} headerContextMenu={['copy','paste']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit hooks={hooks} onChange={update}/></div>}
     </div>
     {analysis&&!small&&<aside className="insight-panel" aria-label="Analysis"><div className="insight-head"><h2>Analysis</h2><IconButton size="sm" label="Close analysis" onClick={()=>{showAnalysis(false);analysisButton.current?.focus()}}><X size={16} aria-hidden/></IconButton></div>{analysisBody}</aside>}
    </div>

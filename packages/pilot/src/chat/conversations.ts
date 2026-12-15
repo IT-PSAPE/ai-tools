@@ -42,7 +42,7 @@ export function loadChats(workspace:Workspace):Thread[]{
   try{
     const saved:unknown=JSON.parse(localStorage.getItem(key(workspace))??'[]')
     if(!Array.isArray(saved))return []
-    return saved.slice(0,60).flatMap(row=>{
+    return saved.slice(0,90).flatMap(row=>{
       if(!row||row.workspace!==workspace||typeof row.id!=='string'||!Array.isArray(row.turns)||
         (workspace==='moev'?row.area!=='lesson':!['exam','education'].includes(row.area)))return []
       const turns:Turn[]=row.turns.slice(-80).filter((turn:Turn)=>turn&&typeof turn.id==='string'&&typeof turn.prompt==='string')
@@ -58,7 +58,10 @@ export function loadChats(workspace:Workspace):Thread[]{
 }
 export function saveChats(workspace:Workspace,threads:Thread[]):boolean{
   try{
-    localStorage.setItem(key(workspace),JSON.stringify(threads.filter(t=>t.turns.length).slice(0,60)
+        // Past 60 chats the oldest unpinned ones go first; pinned chats are always kept.
+    const used=threads.filter(t=>t.turns.length),room=Math.max(0,60-used.filter(t=>t.pinned).length)
+    const keep=new Set([...used.filter(t=>t.pinned),...used.filter(t=>!t.pinned).slice(0,room)])
+    localStorage.setItem(key(workspace),JSON.stringify(used.filter(t=>keep.has(t))
       .map(t=>({...t,turns:t.turns.slice(-80)}))))
     return true
   }catch{return false}
