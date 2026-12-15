@@ -1,0 +1,18 @@
+{
+  "name": "@psape/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@psape/ai": "*",
+    "@psape/domain": "*",
+    "@psape/ui": "*",
+    "docx": "^9.16.2",
+    "papaparse": "^5.7.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
