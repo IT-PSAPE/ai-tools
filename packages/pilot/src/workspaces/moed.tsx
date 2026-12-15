@@ -72,7 +72,7 @@ export function Education({rows,setRows,draft,onDraft,onAsk,header}:{rows:Educat
       <div className="entry-embed"><EntryTable caption="Education rows" columns={fields} rows={table} onRows={edit} problem={problem??undefined}/></div>
     </div>:<div className="work-body narrow">
       {now?<>
-        <div className="work-intro"><h2>Week of {dateLabel(now.week)}</h2><p>{before?<>Compared with the week of {dateLabel(before.week)}</>:'Import a second week to see the change.'}</p></div>
+        <div className="work-intro"><h2>Week of {dateLabel(now.week)}</h2><p>{before?<>Compared with the week of {dateLabel(before.week)}</>:'Add rows for a second week to see the change.'}</p></div>
         <div className="ui-card stat-row">
           <Stat label="Attendance" value={pct(now.attendance)} delta={summary.attendanceChange}/>
           <Stat label="Assignments submitted" value={pct(now.submission)} delta={summary.submissionChange}/>

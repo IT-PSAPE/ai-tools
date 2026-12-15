@@ -38,7 +38,7 @@ export async function scoreLesson({provider,lesson,rubric=pilotRubric,guidance=[
 const cues:Record<string,string[]>={
   objective:['objective','objectives','aim','aims','goal','goals','purpose','learn','learning','lesson is about','set out','today','focus','focused','by the end'],
   understanding:['explained','explain','explains','discussed','discuss','answered','shared','described','showed','understood','realised','realized','own words','asked','example','examples','compared','connected'],
-  'next-step':['next','will','follow up','follow-up','homework','this week','apply','practise','practice','commit','committed','before the next','tomorrow'],
+  'next-step':['next','follow up','follow-up','homework','this week','apply','practise','practice','commit','committed','before the next','tomorrow','plan to','meet again','next lesson','monday','tuesday','wednesday','thursday','friday','saturday','sunday'],
 }
 const negator=/^(not|no|nobody|nothing|never|none|without|didn['’]?t|don['’]?t|won['’]?t|wasn['’]?t|weren['’]?t|couldn['’]?t|can['’]?t|cannot|hasn['’]?t|haven['’]?t)$/i
 const esc=(w:string)=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
@@ -91,7 +91,7 @@ export function teacherNote(criteria:{id:string;level:RubricLevel|null|undefined
   const todo=known.filter(c=>c.level<2).sort((a,b)=>a.level-b.level)
   const gap=(c:{id:string})=>gaps[c.id]??'show the '+label(c.id)+' more clearly'
   const parts=[best?`Thank you for this. It works well because ${strengths[best.id]??'the '+label(best.id)+' comes through clearly'}${best.evidence?`: “${clip(best.evidence,140).replace(/[.!?]$/,'')}”`:''}.`
-    :'Thank you for this. There is a good start here to build on.']
+    :known.some(c=>c.level>0)?'Thank you for this. There is a start here to build on.':'Thank you for sending this. The response doesn’t yet show the three things the checklist looks for.']
   if(!todo.length)parts.push('Every part of the checklist is clearly shown, so keep this shape for your next lesson.')
   else{
     const [first,...rest]=todo

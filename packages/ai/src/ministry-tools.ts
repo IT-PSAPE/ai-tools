@@ -44,7 +44,7 @@ export function createMinistryTools({workspace,data,guidance=[]}:{workspace:'moe
         const out:Record<string,unknown>={}
         if(data.progress?.rows.length){
           const rows=progressSummary(data.progress.rows)
-          out.progression={source:data.progress.source,rows:group?rows.filter(r=>r.group.toLowerCase()===group.toLowerCase()||r.group==='All imported groups'):rows}
+          out.progression={source:data.progress.source,rows:group?rows.filter(r=>r.group.toLowerCase()===group.toLowerCase()||r.group==='All groups'):rows}
         }
         if(data.funnel?.rows.length){
           const f=funnelSummary(data.funnel.rows)

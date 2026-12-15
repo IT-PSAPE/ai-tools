@@ -31,7 +31,7 @@ export function Input(props:ComponentPropsWithRef<'input'>){return <input {...pr
 export function TextArea(props:ComponentPropsWithRef<'textarea'>){return <textarea {...props} className={'ui-input'+(props.className?' '+props.className:'')}/>}
 export function Select(props:ComponentPropsWithRef<'select'>){return <select {...props} className={'ui-input'+(props.className?' '+props.className:'')}/>}
 export function Badge({tone,children}:{tone?:'accent'|'highlight'|'warn';children:ReactNode}){return <span className="ui-badge" data-tone={tone}>{children}</span>}
-export function Alert({tone,children}:{tone?:'danger'|'ok';children:ReactNode}){const Icon=tone==='danger'?AlertIcon:tone==='ok'?CircleCheck:TriangleAlert;return <p role={tone==='ok'?'status':'alert'} className="ui-alert" data-tone={tone}><Icon size={16} aria-hidden/><span>{children}</span></p>}
+export function Alert({tone,children,polite}:{tone?:'danger'|'ok';children:ReactNode;polite?:boolean}){const Icon=tone==='danger'?AlertIcon:tone==='ok'?CircleCheck:TriangleAlert;return <p role={tone==='ok'||polite?'status':'alert'} className="ui-alert" data-tone={tone}><Icon size={16} aria-hidden/><span>{children}</span></p>}
 export function EmptyState({title,children,action,icon}:{title:string;children?:ReactNode;action?:ReactNode;icon?:ReactNode}){return <div className="ui-empty">{icon&&<span className="ui-empty-icon" aria-hidden>{icon}</span>}<strong>{title}</strong>{children&&<p>{children}</p>}{action}</div>}
 
 /** Single-choice control with radio semantics. */

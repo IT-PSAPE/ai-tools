@@ -69,6 +69,12 @@ export function LessonFeedback({model,guidance=[],header,review:held,onReview,on
   }catch{setError('Scores couldn’t be suggested just now. You can still score each item yourself.')}
   finally{setScoring(false)}
  }
+ // Chat builds on the levels the reviewer confirmed instead of scoring from scratch.
+ const askAbout=()=>{
+  const confirmed=pilotRubric.flatMap((c,i)=>{const r=rows[i];return r.level===undefined?[]:['- '+c.label+': '+levelName[r.level]+(r.evidence?' (“'+r.evidence+'”)':'')]})
+  const cut=lesson.length>1700
+  onAsk('Using the BB checklist, give the teacher short, kind feedback on this lesson response and one next step.'+(confirmed.length?'\nThe reviewer has confirmed:\n'+confirmed.join('\n'):'')+(cut?'\n(The response is shortened to its first 1,700 characters.)':'')+'\n\n'+lesson.slice(0,1700))
+ }
  const exportReview=()=>{
   const body=['DRAFT · Requires lead review','Review score: '+(score??'—')+' / 100','',
    ...(note.trim()?['Feedback for the teacher',note.trim(),'']:[]),
@@ -78,7 +84,7 @@ export function LessonFeedback({model,guidance=[],header,review:held,onReview,on
  }
  return <section className="work" aria-label="BB feedback">
   {header(<>
-   <Button variant="ghost" aria-label="Ask about this" disabled={!lesson.trim()} onClick={()=>onAsk('Using the BB checklist, give the teacher short, kind feedback on this lesson response and one next step:\n\n'+lesson.slice(0,1700))}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
+   <Button variant="ghost" aria-label="Ask about this" disabled={!lesson.trim()} onClick={askAbout}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
    {hasWork&&<Button variant="ghost" aria-label="New review" onClick={()=>setAsking('reset')}><RotateCcw size={15} aria-hidden/><span className="hide-sm">New review</span></Button>}
    <Button variant="secondary" aria-label="Export report" disabled={score===null} title={score===null?'Score every item, each backed by a quote, to export.':undefined} onClick={exportReview}><Download size={15} aria-hidden/><span className="hide-sm">Export report</span></Button>
   </>)}

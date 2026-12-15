@@ -5,7 +5,7 @@ import type {ReactNode} from 'react'
 
 /** The one place a work page reports a problem: a full-width strip under the page header. */
 export function PageAlert({children,tone='danger',action,onDismiss}:{children:ReactNode;tone?:'danger'|'warn'|'ok';action?:ReactNode;onDismiss?:()=>void}){
-  return <div className="work-banner" data-tone={tone}><Alert tone={tone==='warn'?undefined:tone}>{children}</Alert>{action}
+  return <div className="work-banner" data-tone={tone}><Alert tone={tone==='warn'?undefined:tone} polite={tone!=='danger'}>{children}</Alert>{action}
     {onDismiss&&<IconButton size="sm" label="Dismiss" onClick={onDismiss}><X size={15} aria-hidden/></IconButton>}</div>
 }
 export const pct=(n:number|null)=>n===null?'—':(Math.round(n*10)/10).toFixed(1)+'%'

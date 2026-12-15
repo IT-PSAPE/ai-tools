@@ -53,7 +53,7 @@ function readSheet(app:Workspace,data:Data):{rows:Value[][];at:number[]}{
    const value=cell.f?(typeof cell.v==='number'||typeof cell.v==='string'&&cell.v!==''?cell.v:{formula:cell.f.replace(/^=/,'')}):cell.v
    if(typeof value!=='number'&&typeof value!=='string'&&(!value||typeof value!=='object'||!('formula' in value)))return
    if(value==='')return
-   if(r>maxRows)throw Error('The pilot supports 100 entry rows.')
+   if(r>maxRows)throw Error('The workbook holds up to 100 entry rows.')
    let line=grid.get(r);if(!line){line=new Map();grid.set(r,line)}
    // Week and Mode typed in a common way are stored in one form.
    if(app==='moed'&&r>0&&(c===0||c===1)&&(typeof value==='string'||typeof value==='number')){line.set(c,(c===0?readDate(String(value)):readMode(String(value)))??value as Value);return}
@@ -236,7 +236,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    {issue&&<PageAlert tone="warn" action={view==='sheet'&&problem?.row===undefined?<Button variant="secondary" size="sm" onClick={()=>setResetting(true)}><RotateCcw size={14} aria-hidden/>Reset to template</Button>:undefined}><span id="entry-problem">{issue}</span></PageAlert>}
    {locked&&!issue&&<PageAlert tone="warn" onDismiss={()=>setLocked('')}>{locked}</PageAlert>}
    {exportError&&<PageAlert onDismiss={()=>setExportError('')}>{exportError}</PageAlert>}
-   <ConfirmDialog open={resetting} danger title="Reset the workbook?" confirm="Reset workbook" text="Your entries are replaced with the pilot template. Export the workbook first if you need a copy." onConfirm={onReset} onClose={()=>setResetting(false)}/>
+   <ConfirmDialog open={resetting} danger title="Reset the workbook?" confirm="Reset workbook" text="Your entries are replaced with the starting template. Export the workbook first if you need a copy." onConfirm={onReset} onClose={()=>setResetting(false)}/>
    <div className="workbook-canvas">
     <div className="workbook-main">
      {small&&<div className="workbook-bar">{viewSwitch}</div>}

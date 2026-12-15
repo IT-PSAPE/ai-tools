@@ -42,7 +42,7 @@ function describe(name:string,raw:string):string{
   if(name==='progression_summary'){
     const rows=(data.progression as {rows?:{group:string;entered:number;progressed:number;rate:number|null}[]}|undefined)?.rows??[]
     if(!rows.length)return '- No progression figures have been entered yet.'
-    const all=rows.find(r=>r.group==='All imported groups'),groups=rows.filter(r=>r!==all)
+    const all=rows.find(r=>r.group==='All groups'),groups=rows.filter(r=>r!==all)
     const lines=groups.map(r=>`- ${r.group}: ${r.progressed} of ${r.entered} progressed (${pct(r.rate)}).`)
     if(all)lines.push(`- All groups: ${all.progressed} of ${all.entered} progressed (${pct(all.rate)}).`)
     const ranked=groups.filter(r=>r.rate!==null).sort((a,b)=>a.rate!-b.rate!)
