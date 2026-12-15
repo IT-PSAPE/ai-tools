@@ -88,6 +88,22 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
  const latest=useRef(source)
  const latestValid=useRef(JSON.stringify(entryRows))
  const analysisButton=useRef<HTMLButtonElement>(null)
+ // Only the entry cells on Entries are kept, so everything else in the sheet is read-only and says why when touched.
+ const [locked,setLocked]=useState('')
+ const activeSheet=useRef('Entries')
+ const hooks=useRef({
+  afterActivateSheet:(id:string)=>{activeSheet.current=id},
+  beforeUpdateCell:(r:number,c:number)=>{
+   if(activeSheet.current!=='Entries'){setLocked('The Summary sheet works itself out from Entries, so it can’t be edited.');return false}
+   if(r===0){setLocked('The column headings stay as they are, so the entries can be read.');return false}
+   if(c>=columns(workspace).length){setLocked('Only the entry columns are kept. Add notes in chat or in the exported workbook.');return false}
+   return true
+  },
+  beforePaste:()=>{if(activeSheet.current!=='Entries'){setLocked('The Summary sheet works itself out from Entries, so it can’t be edited.');return false}return true},
+  beforeAddSheet:()=>{setLocked('This workbook keeps two sheets: Entries and Summary.');return false},
+  beforeDeleteSheet:()=>{setLocked('This workbook keeps two sheets: Entries and Summary.');return false},
+  beforeUpdateSheetName:()=>false,
+ }).current
  useEffect(()=>{
    const mq=window.matchMedia('(max-width: 900px)')
    const update=()=>{setSmall(mq.matches);if(mq.matches)showAnalysis(false)}
@@ -188,13 +204,14 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
     <Button ref={analysisButton} variant="secondary" aria-label="Analysis" aria-pressed={analysis} onClick={()=>{if(view==='sheet')update(latest.current);showAnalysis(v=>!v)}}><PanelRight size={15} aria-hidden/><span className="hide-sm">Analysis</span></Button>
    </>)}
    {issue&&<PageAlert tone="warn" action={view==='sheet'&&problem?.row===undefined?<Button variant="secondary" size="sm" onClick={()=>setResetting(true)}><RotateCcw size={14} aria-hidden/>Reset to template</Button>:undefined}><span id="entry-problem">{issue}</span></PageAlert>}
+   {locked&&!issue&&<PageAlert tone="warn" onDismiss={()=>setLocked('')}>{locked}</PageAlert>}
    {exportError&&<PageAlert onDismiss={()=>setExportError('')}>{exportError}</PageAlert>}
    <ConfirmDialog open={resetting} danger title="Reset the workbook?" confirm="Reset workbook" text="Your entries are replaced with the pilot template. Export the workbook first if you need a copy." onConfirm={onReset} onClose={()=>setResetting(false)}/>
    <div className="workbook-canvas">
     <div className="workbook-main">
      {small&&<div className="workbook-bar">{viewSwitch}</div>}
      {view==='table'?<EntryTable columns={tableColumns(workspace)} rows={tableRows} onRows={editTable} problem={problem??undefined} maxRows={maxRows}/>:
-     <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo','|','bold','italic']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit onChange={update}/></div>}
+     <div className="workbook-stage"><Workbook data={source} toolbarItems={['undo','redo','|','bold','italic']} showToolbar={!small} showFormulaBar showSheetTabs forceCalculation allowEdit hooks={hooks} onChange={update}/></div>}
     </div>
     {analysis&&!small&&<aside className="insight-panel" aria-label="Analysis"><div className="insight-head"><h2>Analysis</h2><IconButton size="sm" label="Close analysis" onClick={()=>{showAnalysis(false);analysisButton.current?.focus()}}><X size={16} aria-hidden/></IconButton></div>{analysisBody}</aside>}
    </div>

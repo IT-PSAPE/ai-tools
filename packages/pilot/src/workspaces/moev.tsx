@@ -42,14 +42,15 @@ export function LessonFeedback({model,guidance=[],header,review:held,onReview,on
  const review=held??emptyReview()
  const {lesson,editing,rows}=review
  const change=(fn:(r:LessonReview)=>LessonReview)=>onReview(r=>fn(r??emptyReview()))
- const setLesson=(value:string)=>change(r=>({...r,lesson:value}))
+ const setLesson=(value:string)=>change(r=>({...r,lesson:value,rows:r.rows.map(x=>x.reason?{...x,reason:undefined}:x)}))
  const setEditing=(value:boolean)=>change(r=>({...r,editing:value}))
  const setRows=(next:Row[]|((rows:Row[])=>Row[]))=>change(r=>({...r,rows:typeof next==='function'?next(r.rows):next}))
  const [scoring,setScoring]=useState(false)
  const [notice,setNotice]=useState('')
  const [error,setError]=useState('')
  const [asking,setAsking]=useState<null|'reset'|'replace'>(null)
- const patch=(id:string,p:Partial<Row>)=>{setNotice('');setRows(list=>list.map(r=>r.id===id?{...r,...p}:r))}
+ // A suggested reason no longer applies once the person changes the level or the quote.
+ const patch=(id:string,p:Partial<Row>)=>{setNotice('');setRows(list=>list.map(r=>r.id===id?{...r,...p,reason:undefined}:r))}
  const ready=rows.every(r=>r.level!==undefined&&(r.level===0||found(lesson,r.evidence)))
  const score=ready?rubricScore(pilotRubric,Object.fromEntries(rows.map(r=>[r.id,r.level]))):null
  const done=rows.filter(r=>r.level!==undefined).length

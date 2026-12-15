@@ -346,3 +346,16 @@ it('keeps a table edit and the table view after leaving the workbook',async()=>{
  expect((await screen.findByRole('radio',{name:'Table'})).getAttribute('aria-checked')).toBe('true')
  expect((screen.getByRole('textbox',{name}) as HTMLInputElement).value).toBe(next)
 })
+
+it('puts a removed table row back with Undo',async()=>{
+ const user=userEvent.setup()
+ render(<App workspace="moed"/>)
+ await user.click(screen.getByRole('button',{name:'Exam workbook'}))
+ await user.click(await screen.findByRole('radio',{name:'Table'}))
+ const count=screen.getAllByRole('button',{name:/^Remove row/}).length
+ await user.click(screen.getByRole('button',{name:'Remove row 1'}))
+ expect(screen.getAllByRole('button',{name:/^Remove row/})).toHaveLength(count-1)
+ expect(await screen.findByText('Row 1 removed.')).toBeTruthy()
+ await user.click(screen.getByRole('button',{name:'Undo'}))
+ expect(screen.getAllByRole('button',{name:/^Remove row/})).toHaveLength(count)
+})

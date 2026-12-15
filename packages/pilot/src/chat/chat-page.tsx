@@ -40,7 +40,9 @@ export function ChatPage({thread,header,guidance='',memoryTitles,onMemory,onImag
  const mountedRef=useRef(true)
  useEffect(()=>{mountedRef.current=true;return ()=>{mountedRef.current=false}},[])
  useEffect(()=>{if(initialPrompt)input.current?.focus()},[initialPrompt])
- useEffect(()=>{if(thread.turns.length)end.current?.scrollIntoView?.({block:'end'})},[thread.turns,pending])
+ // Follow new messages and replies, but leave the reader where they are when they act on an older reply.
+ const lastTurn=thread.turns.at(-1),settled=lastTurn?!!lastTurn.response||!!lastTurn.failed:false
+ useEffect(()=>{if(thread.turns.length)end.current?.scrollIntoView?.({block:'end'})},[thread.turns.length,pending,settled])
  const draft=async (value:string,existing?:Turn)=>{
    if(!value.trim()||live)return
    const id=existing?.id??crypto.randomUUID()

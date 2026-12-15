@@ -74,10 +74,11 @@ export function ImageStudio({workspace,images,onAdd,onDelete,header,historySaved
  const prefill=(text:string,ratio:Aspect)=>{setPrompt(text);setAspect(ratio);input.current?.focus()}
  const reuse=(item:ImageTrial)=>{
   reuseFocus.current=true
-  prefill(item.prompt,item.aspect);setStyle(item.style)
-  if(reference?.name!==item.referenceName){
+  // Only what the image had replaces the current look and reference, so a saved look isn't wiped.
+  prefill(item.prompt,item.aspect);if(item.style)setStyle(item.style)
+  if(item.referenceName&&reference?.name!==item.referenceName){
    setReference(null)
-   setReferenceNote(item.referenceName?'Add '+item.referenceName+' again to use it as the reference.':'')
+   setReferenceNote('Add '+item.referenceName+' again to use it as the reference.')
   }
   setSelected(null)
  }
