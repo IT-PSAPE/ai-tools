@@ -10,7 +10,7 @@ export {Composer} from './composer'
 export {
   ArrowLeft,ArrowUp,BookOpen,ChartNoAxesCombined,Check,ChevronDown,ChevronRight,CircleAlert,ClipboardCheck,Copy,Download,Ellipsis,FileText,
   FolderPlus,GraduationCap,Image as ImageIcon,Leaf,MessageSquare,PanelLeftClose,PanelLeftOpen,PanelRight,PencilLine,Pin,PinOff,Plus,RectangleHorizontal,
-  RectangleVertical,RotateCcw,Settings2,Sparkles,Square,SquarePen,ThumbsUp,Trash2,Upload,UserRound,Wand2,Wrench,X,Archive,ArchiveRestore,Folder,FolderOpen,Brain,Undo2,Redo2,CalendarDays,
+  RectangleVertical,RotateCcw,Settings2,Sparkles,Square,SquarePen,ThumbsUp,Trash2,Upload,UserRound,Wand2,Wrench,X,Archive,ArchiveRestore,Folder,FolderOpen,Brain,Undo2,Redo2,CalendarDays,CircleCheck,
 } from 'lucide-react'
 
 type Variant='primary'|'secondary'|'ghost'|'danger'

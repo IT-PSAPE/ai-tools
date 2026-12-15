@@ -3,6 +3,7 @@ import {Bar,BookOpen,Button,Delta,Download,EmptyState,MessageSquare,PencilLine,S
 import {EntryTable,blank,type Cell,type EntryColumn,type Problem} from '../entry-table'
 import {demoEducation,educationRows,educationSummary,type EducationRow} from '@psape/domain'
 import {CsvDialog,dateLabel,exportWord,PageAlert,parseCsv,pct} from './workflow-utils'
+import {useNarrow} from '../use-narrow'
 
 
 const columns='Week, Class, Expected, Attended, Assignments due, Submitted'
@@ -17,6 +18,7 @@ const toCsv=(rows:EducationRow[])=>[head,...rows.map(r=>[r.week,r.cohort,r.expec
 /** MOED education: attendance and assignment submission for the latest week, compared with the week before. */
 export function Education({rows,setRows,draft,onDraft,onAsk,header}:{rows:EducationRow[];setRows:(rows:EducationRow[])=>void;draft:Cell[][]|null;onDraft:(rows:Cell[][]|null)=>void;onAsk:(prompt:string)=>void;header:(actions:ReactNode)=>ReactNode}) {
   const [importing,setImporting]=useState(false)
+  const narrow=useNarrow(767)
   const [error,setError]=useState('')
   const [imported,setImported]=useState<{note:string;previous:EducationRow[]}|null>(null)
   // Rows are edited in place, like the workbook's table: finished rows apply as they're typed.
@@ -53,19 +55,21 @@ export function Education({rows,setRows,draft,onDraft,onAsk,header}:{rows:Educat
       ...now.cohorts.map(c=>`${c.cohort}: ${pct(c.attendance)} attendance, ${pct(c.submission)} submitted.`)]
     void exportWord('MOED education update',lines.join('\n')).catch(()=>setError('The update couldn’t be downloaded. Try again.'))
   }
+  const viewSwitch=<Segmented label="Education view" value={view} onChange={setView} options={[{value:'summary',label:'Summary'},{value:'rows',label:'Rows'}]}/>
   return <section className="work" aria-label="Education">
     {header(<>
-      <Segmented label="Education view" value={view} onChange={setView} options={[{value:'summary',label:'Summary'},{value:'rows',label:'Rows'}]}/>
-      <Button variant="ghost" aria-label="Ask about this" onClick={()=>onAsk('How are attendance and assignment submission trending, and which class needs attention?')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
+      {!narrow&&viewSwitch}
+      <Button variant="ghost" aria-label="Ask about this" disabled={!!problem} title={problem?'Fix the rows first, so chat uses the figures you see.':undefined} onClick={()=>onAsk('How are attendance and assignment submission trending, and which class needs attention?')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
       <Button variant="ghost" aria-label="Import" onClick={()=>setImporting(true)}><Upload size={15} aria-hidden/><span className="hide-sm">Import</span></Button>
-      <Button variant="secondary" aria-label="Export report" disabled={!now||!!problem} onClick={report}><Download size={15} aria-hidden/><span className="hide-sm">Export</span></Button>
+      <Button variant="secondary" aria-label="Export report" disabled={!now||!!problem} title={problem?'Fix the rows first to export.':!now?'Add rows to export a report.':undefined} onClick={report}><Download size={15} aria-hidden/><span className="hide-sm">Export report</span></Button>
     </>)}
+    {narrow&&<div className="workbook-bar">{viewSwitch}</div>}
     {error&&<PageAlert onDismiss={()=>setError('')}>{error}</PageAlert>}
     {imported&&<PageAlert tone="ok" onDismiss={()=>setImported(null)} action={<Button variant="ghost" size="sm" onClick={()=>{setRows(imported.previous);setImported(null)}}><Undo2 size={14} aria-hidden/>Undo</Button>}>{imported.note}</PageAlert>}
     {problem&&<PageAlert tone="warn" action={view==='summary'?<Button variant="secondary" size="sm" onClick={()=>setView('rows')}><PencilLine size={14} aria-hidden/>Fix the rows</Button>:undefined}><span id="entry-problem">{problem.message}</span>{view==='summary'?' The summary shows the last valid rows.':''}</PageAlert>}
     {view==='rows'?<div className="work-body narrow">
       <div className="work-intro"><h2>Rows</h2><p>One row for each class and week. Finished rows update the summary as you type.</p></div>
-      <div className="ui-card edit-card"><EntryTable caption="Education rows" columns={fields} rows={table} onRows={edit} problem={problem??undefined}/></div>
+      <div className="entry-embed"><EntryTable caption="Education rows" columns={fields} rows={table} onRows={edit} problem={problem??undefined}/></div>
     </div>:<div className="work-body narrow">
       {now?<>
         <div className="work-intro"><h2>Week of {dateLabel(now.week)}</h2><p>{before?<>Compared with the week of {dateLabel(before.week)}</>:'Import a second week to see the change.'}</p></div>

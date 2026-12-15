@@ -13,8 +13,18 @@ export const dateLabel=(iso:string)=>new Date(iso+'T12:00:00Z').toLocaleDateStri
 export function parseCsv<T>(csv:string,validate:(r:Record<string,string>[])=>T,headers?:Record<string,string>):T {
   if(csv.length>250_000) throw Error('Use a CSV under 250 KB.')
   const result=Papa.parse<Record<string,string>>(csv,{header:true,skipEmptyLines:'greedy',transformHeader:h=>{const k=h.trim();return headers?.[k.toLowerCase()]??k}})
-  if(result.errors.length || !result.data.length) throw Error('The CSV needs a header row and at least one data row.')
-  return validate(result.data)
+  if(!result.data.length) throw Error('The CSV needs a header row and at least one data row.')
+  const bad=result.errors[0]
+  if(bad) throw Error(`Line ${bad.row!=null?bad.row+2:'?'} of the CSV couldn’t be read. Check its commas and quote marks.`)
+  const fields=result.meta.fields??[]
+  const missing=headers?[...new Set(Object.values(headers))].filter(k=>!fields.includes(k)):[]
+  const name=(k:string)=>{const h=Object.entries(headers??{}).find(([,v])=>v===k)?.[0]??k;return '“'+h[0].toUpperCase()+h.slice(1)+'”'}
+  if(missing.length) throw Error('The CSV is missing '+(missing.length===1?'the column ':'the columns ')+missing.map(name).join(', ')+'.')
+  // Number problems by the line people see in the file: the header is line 1.
+  try{return validate(result.data)}catch(e){
+    if(e instanceof Error&&/^Row \d+:/.test(e.message))throw Error(e.message.replace(/^Row (\d+):/,(_,n)=>'Line '+(Number(n)+1)+':'))
+    throw e
+  }
 }
 
 export function downloadText(name:string,text:string){

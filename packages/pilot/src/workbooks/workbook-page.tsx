@@ -7,6 +7,7 @@ import {columns,headings,label,maxRows,sheets,validated,type Value} from './mode
 import {dateLabel,exportWord,PageAlert,pct} from '../workspaces/workflow-utils'
 import {EntryTable,blank,type Problem} from '../entry-table'
 import {loadLocal,saveLocal} from '../local-data'
+import {isNarrow,useNarrow} from '../use-narrow'
 
 export type WorkbookSnapshot=ComponentProps<typeof Workbook>['data']
 type Data=WorkbookSnapshot
@@ -78,16 +79,16 @@ async function downloadXlsx(app:Workspace,rows:Value[][]){
  }
  const buf=await file.xlsx.writeBuffer()
  const url=URL.createObjectURL(new Blob([new Uint8Array(buf)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
- const link=document.createElement('a');link.href=url;link.download=app+'-pilot.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+ const link=document.createElement('a');link.href=url;link.download=(app==='moev'?'progression':'exam')+'-workbook-'+new Date().toISOString().slice(0,10)+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 const tableColumns=(app:Workspace)=>columns(app).map((key,i)=>({key,label:headings(app)[i],kind:key==='week'?'date' as const:key==='mode'?'mode' as const:(app==='moed'?i>=2:i>=1)?'number' as const:'text' as const}))
 export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,snapshot,header,onAsk,onReset}:{workspace:Workspace;entryRows:Value[][];onApply:(rows:Value[][])=>void;draft?:EntryDraft|null;onDraft?:(draft:EntryDraft|null)=>void;snapshot:MutableRefObject<Data|undefined>;header:(actions:ReactNode)=>ReactNode;onAsk:(prompt:string)=>void;onReset:()=>void}){
  const [source,setSource]=useState(()=>snapshot.current?restore(snapshot.current):initial(workspace,draft?.view==='sheet'?draft.rows:entryRows))
- const [view,setView]=useState<'sheet'|'table'>(()=>draft?draft.view:loadLocal('workbook-view',workspace,(v):v is 'sheet'|'table'=>v==='sheet'||v==='table',()=>window.matchMedia('(max-width: 900px)').matches?'table':'sheet'))
+ const [view,setView]=useState<'sheet'|'table'>(()=>draft?draft.view:loadLocal('workbook-view',workspace,(v):v is 'sheet'|'table'=>v==='sheet'||v==='table',()=>isNarrow(900)?'table':'sheet'))
  const [tableRows,setTableRows]=useState<Value[][]>(draft?.view==='table'?draft.rows:entryRows)
- const [analysis,showAnalysis]=useState(()=>!window.matchMedia('(max-width: 900px)').matches)
+ const [analysis,showAnalysis]=useState(()=>!isNarrow(900))
  const [resetting,setResetting]=useState(false)
- const [small,setSmall]=useState(()=>window.matchMedia('(max-width: 900px)').matches)
+ const small=useNarrow(900)
  const [problem,setProblem]=useState<Problem|null>(null)
  const issue=problem?.message??''
  const [exportError,setExportError]=useState('')
@@ -127,13 +128,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
     :book.current?.getSelection()?.some(s=>s.row[0]===0)?'The column headings stay as they are. Select the rows under them to clear entries.':''
    if(why){e.preventDefault();e.stopPropagation();setLocked(why)}
  }
- useEffect(()=>{
-   const mq=window.matchMedia('(max-width: 900px)')
-   const update=()=>{setSmall(mq.matches);if(mq.matches)showAnalysis(false)}
-   if(mq.matches)showAnalysis(false)
-   mq.addEventListener('change',update)
-   return()=>mq.removeEventListener('change',update)
- },[])
+ useEffect(()=>{if(small)showAnalysis(false)},[small])
  const report=validated(workspace,entryRows)
  const [earlier,recent]=report.kind==='exam'?(report.rows.length===2?report.rows:[undefined,report.rows[0]]):[]
  const complete=!!(earlier&&recent&&!earlier.partial&&!recent.partial)
@@ -226,7 +221,7 @@ export function WorkbookPage({workspace,entryRows,onApply,draft=null,onDraft,sna
    {header(<>
     {!small&&viewSwitch}
     {view==='sheet'&&<><IconButton label="Undo" onClick={()=>book.current?.handleUndo()}><Undo2 size={16} aria-hidden/></IconButton><IconButton label="Redo" onClick={()=>book.current?.handleRedo()}><Redo2 size={16} aria-hidden/></IconButton></>}
-    <Button variant="ghost" aria-label="Ask about this" onClick={()=>onAsk(report.kind==='exam'?'Compare exam participation and scores for the latest two weeks and suggest next actions.':'Summarise progression for each group and the whole church, and what to look at next.')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
+    <Button variant="ghost" aria-label="Ask about this" disabled={!!issue} title={issue?'Fix the problem above first, so chat uses the figures you see.':undefined} onClick={()=>onAsk(report.kind==='exam'?'Compare exam participation and scores for the latest two weeks and suggest next actions.':'Summarise progression for each group and the whole church, and what to look at next.')}><MessageSquare size={15} aria-hidden/><span className="hide-sm">Ask about this</span></Button>
     <Button variant="ghost" aria-label="Reset to template" onClick={()=>setResetting(true)}><RotateCcw size={15} aria-hidden/><span className="hide-sm">Reset</span></Button>
     <Menu.Root>
      <Menu.Trigger className="ui-btn" data-variant="secondary" aria-label="Export" disabled={working}><Download size={15} aria-hidden/><span className="hide-sm">{working?'Exporting…':'Export'}</span><ChevronDown size={14} aria-hidden className="hide-sm"/></Menu.Trigger>

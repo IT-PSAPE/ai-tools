@@ -93,6 +93,12 @@ it('scores a BB lesson offline, highlights the quotes and unlocks export only wh
  expect(excerpts.length).toBeGreaterThan(0)
  for(const e of excerpts)expect(e.value).not.toBe('')
  expect(document.querySelectorAll('.lesson-text mark').length).toBe(excerpts.length)
+ // Every item is clearly shown in the sample, so a teacher note is drafted and can be edited.
+ const note=screen.getByRole('textbox',{name:'Feedback for the teacher'}) as HTMLTextAreaElement
+ expect(note.value).toMatch(/^Thank you for this/)
+ fireEvent.change(note,{target:{value:'Lovely work.'}})
+ await user.click(screen.getByRole('button',{name:'Use suggested'}))
+ expect((screen.getByRole('textbox',{name:'Feedback for the teacher'}) as HTMLTextAreaElement).value).toMatch(/^Thank you for this/)
  // The review survives leaving the page and coming back.
  await user.click(screen.getByRole('button',{name:'New chat'}))
  await user.click(screen.getByRole('button',{name:'BB feedback'}))

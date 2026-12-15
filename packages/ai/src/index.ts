@@ -1,5 +1,6 @@
 import type {Criterion,Workspace} from '@psape/domain'
-import {systemPrompt,type GuidanceItem} from './context'
+import {matchGuidance,systemPrompt,type GuidanceItem} from './context'
+import {clip} from './tokens'
 import {runAgent,type AgentResult,type Budget,type ToolStep} from './harness'
 import {createMinistryTools,type MinistryData} from './ministry-tools'
 import type {Artifact} from './tools'
@@ -38,7 +39,11 @@ export function createAssistant({model,data,guidance,budget}:{model:ModelProvide
     const history:Message[]=(r.history??[]).flatMap(t=>t.response?[{role:'user' as const,content:t.prompt},{role:'assistant' as const,content:t.response}]:[])
     const result=await runAgent({provider:model,system:system.text,input:r.instruction,history,budget,
       tools:createMinistryTools({workspace:r.workspace,area:r.area,data:data(),guidance:items})})
-    return {text:result.text,provider:model.live?'hosted':'local-preview',requiresReview:true,steps:result.steps,artifacts:result.artifacts,usage:result.usage,guidanceUsed:system.used}
+    if(model.live)return {text:result.text,provider:'hosted',requiresReview:true,steps:result.steps,artifacts:result.artifacts,usage:result.usage,guidanceUsed:system.used}
+    // Offline replies don't read guidance, so only an approved answer that matches the question is used, and only that is listed.
+    const match=matchGuidance(items,r.instruction)
+    const text=match?'From your approved memory, “'+match.title+'”:\n'+clip(match.body,700)+'\n\n'+result.text:result.text
+    return {text,provider:'local-preview',requiresReview:true,steps:result.steps,artifacts:result.artifacts,usage:result.usage,guidanceUsed:match?[match.title]:[]}
   }}
 }
 

@@ -1,7 +1,7 @@
 import {educationSummary,examComparison,funnelSummary,pilotRubric,progressSummary,reasonSummary,type EducationRow,type ExamRow,type FunnelRow,type ProgressRow,type ReasonRow} from '@psape/domain'
 import {defineTool,type AnyTool} from './tools'
 import type {GuidanceItem} from './context'
-import {suggestLessonOffline} from './lesson'
+import {suggestLessonOffline,teacherNote} from './lesson'
 
 /** Where each dataset came from, so the model can say "this is sample data" when it is. */
 export type Sourced<T>={rows:T[];source:string}
@@ -71,7 +71,7 @@ export function createMinistryTools({workspace,data,guidance=[]}:{workspace:'moe
         const checklist=pilotRubric.map(c=>({label:c.label,weight:c.weight,lookFor:c.guidance}))
         if(!lesson?.trim())return {checklist}
         const r=suggestLessonOffline(lesson)
-        return {checklist,suggestedScore:r.score,criteria:r.criteria.map((c,i)=>({label:pilotRubric[i].label,level:c.level,quote:c.evidence}))}
+        return {checklist,suggestedScore:r.score,criteria:r.criteria.map((c,i)=>({label:pilotRubric[i].label,level:c.level,quote:c.evidence})),note:teacherNote(r.criteria)}
       }}))
   }
   if(guidance.length)tools.push(defineTool<{id:string}>({

@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Alert,ArrowLeft,Badge,Brain,Button,ChevronRight,ConfirmDialog,EmptyState,Field,Input,Plus,Segmented,Select,TextArea} from '@psape/ui'
+import {Alert,ArrowLeft,Badge,Brain,Button,ChevronRight,CircleCheck,ConfirmDialog,EmptyState,Field,Input,Plus,Segmented,Select,TextArea} from '@psape/ui'
 import type {Workspace} from '@psape/domain'
 import type {Area} from '@psape/ai'
 import {areaLabel} from '../chat/conversations'
@@ -77,7 +77,7 @@ export function MemoryPage({workspace,records,onChange,fromArea,saved,onDirty}:{
    {scopes(workspace).length>1&&<Segmented label="Memory area" value={scope} options={scopes(workspace).map(a=>({value:a,label:areaLabel[a]}))} onChange={setScope}/>}
    <Segmented label="Show" value={show} options={[{value:'current',label:'Current'},{value:'archived',label:'Archived'}]} onChange={v=>{setShow(v);setDone('')}}/>
   </div>
-  <p className="memory-done" role="status">{done}</p>
+  <p className="memory-done" role="status">{done&&<><CircleCheck size={15} aria-hidden/>{done}</>}</p>
   {!saved&&<Alert>This browser can’t save memory. Changes will be lost when you reload.</Alert>}
   {list.length?<ul className="memory-list">{list.map(r=><li key={r.id}><button className="memory-row" onClick={()=>open(r)}>
    <span className="memory-row-text"><strong>{r.title}</strong><small>{r.kind}</small></span><Badge tone={stateTone[r.state]}>{stateLabel[r.state]}</Badge><ChevronRight size={16} aria-hidden/>

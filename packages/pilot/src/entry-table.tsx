@@ -24,7 +24,7 @@ export function EntryTable({columns,rows,onRows,problem,maxRows=100,caption='Ent
    <option value="" disabled>Choose</option><option value="in-person">In person</option><option value="online">Online</option></select>
   return <Input className="cell-input" {...common} inputMode={col.kind==='number'?'decimal':undefined} value={value} onChange={e=>set(r,c,e.target.value)}/>
  }
- return <div className="entry-table">
+ return <div className="entry-table"><div className="entry-card">
   <div className="table-scroll"><table className="ui-table">
    <caption className="sr-only">{caption}</caption>
    <thead><tr>{columns.map(c=><th key={c.key} scope="col">{c.label}</th>)}<th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
@@ -36,5 +36,5 @@ export function EntryTable({columns,rows,onRows,problem,maxRows=100,caption='Ent
    {removed&&<span className="entry-removed" role="status">Row {removed.at+1} removed.<Button variant="ghost" size="sm" onClick={()=>{onRows([...rows.slice(0,removed.at),removed.row,...rows.slice(removed.at)]);setRemoved(null)}}><Undo2 size={14} aria-hidden/>Undo</Button></span>}
    {rows.some(r=>blank(r)||filling(r))&&<span className="entry-hint">Rows are counted once every column has a value.</span>}
   </div>
- </div>
+ </div></div>
 }

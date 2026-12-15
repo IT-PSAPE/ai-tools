@@ -36,7 +36,7 @@ function describe(name:string,raw:string):string{
   if(name==='loss_reasons'&&Array.isArray(data.byReason))return (data.byReason as {label:string;count:number;share:number}[]).slice(0,3).map(r=>`- ${r.label}: ${r.count} (${r.share}%)`).join('\n')
   if(name==='lesson_checklist'){
     const crit=data.criteria as {label:string;level:number;quote:string}[]|undefined
-    if(crit)return crit.map(c=>`- **${c.label}:** ${levelName[c.level]}${c.quote?` (“${c.quote}”)`:''}`).join('\n')+(data.suggestedScore!=null?`\n\nSuggested score: ${data.suggestedScore} out of 100.`:'')
+    if(crit)return crit.map(c=>`- **${c.label}:** ${levelName[c.level]}${c.quote?` (“${c.quote}”)`:''}`).join('\n')+(data.suggestedScore!=null?`\n\nSuggested score: ${data.suggestedScore} out of 100.`:'')+(typeof data.note==='string'&&data.note?`\n\nFeedback for the teacher:\n${data.note}`:'')
     return (data.checklist as {label:string;weight:number;lookFor:string}[]).map(c=>`- **${c.label}** (${c.weight}%): ${c.lookFor}`).join('\n')
   }
   if(name==='progression_summary'){
@@ -72,7 +72,12 @@ function examNext(data:Record<string,unknown>):string[]{
   if(typeof data.averageChange==='number'&&data.averageChange<0)return ['- Next: go over the questions most learners missed before the next exam.']
   return ['- Next: keep the same approach and check the figures again next week.']
 }
-const lessonFrom=(q:string)=>{const i=q.indexOf('\n\n');return i>=0?q.slice(i+2).trim():''}
+/** The lesson text in a question: after a blank line, or after the first colon when it's all on one line. */
+const lessonFrom=(q:string)=>{
+  const i=q.indexOf('\n\n');if(i>=0)return q.slice(i+2).trim()
+  const c=q.indexOf(':');const rest=c>=0?q.slice(c+1).trim():''
+  return rest.split(/\s+/).length>=6?rest:''
+}
 const close='Check this with your ministry lead before you share it.'
 export function createLocalProvider():ModelProvider{
   return {label:'Offline demo',live:false,async complete({messages,tools=[],json}):Promise<ModelResponse>{

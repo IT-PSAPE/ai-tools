@@ -12,6 +12,16 @@ export function rankGuidance(items:GuidanceItem[],query:string){
   }
   return [...items].sort((a,b)=>score(b)-score(a))
 }
+/** The approved example or rubric note that clearly matches a question (most of its words), if any. Offline chat uses it to reuse an approved answer. */
+export function matchGuidance(items:GuidanceItem[],query:string):GuidanceItem|undefined{
+  const q=words(query)
+  if(q.size<2)return undefined
+  const scored=items.filter(i=>i.kind!=='Instruction').map(item=>{
+    const w=words(item.title+' '+item.body),hits=[...q].filter(x=>w.has(x)).length
+    return {item,hits,share:hits/q.size}
+  }).filter(x=>x.hits>=2&&x.share>=.5).sort((a,b)=>b.share-a.share)
+  return scored[0]?.item
+}
 /**
  * Progressive disclosure for approved memory: inline the most relevant items in full until the
  * budget runs out, then list only the titles and ids of the rest. The model can fetch any of those

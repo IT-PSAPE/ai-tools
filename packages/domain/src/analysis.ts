@@ -1,5 +1,5 @@
 // Deterministic analysis that the AI layer explains but never computes itself.
-import {examSummary,ratio,type ExamRow,type Mode} from './index'
+import {examSummary,ratio,readDate,type ExamRow,type Mode} from './index'
 
 type WeekSummary=ReturnType<typeof examSummary>[number]
 const round=(n:number|null)=>n===null?null:Math.round(n*10)/10
@@ -106,8 +106,8 @@ export type EducationRow={week:string;cohort:string;expected:number;attended:num
 export function educationRows(rows:Record<string,string>[]):EducationRow[]{
   const seen=new Set<string>()
   return rows.map((r,i)=>{
-    const row='Row '+(i+1)+': ',week=r.week?.trim()??'',cohort=r.cohort?.trim()??''
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(week)||new Date(week).toString()==='Invalid Date')throw Error(row+'write Week as a date, like 2026-12-01.')
+    const row='Row '+(i+1)+': ',week=readDate(r.week)??'',cohort=r.cohort?.trim()??''
+    if(!week)throw Error(row+'write Week as a date, like 2026-12-01.')
     if(!cohort)throw Error(row+'enter a name for Class.')
     if(seen.has(week+cohort.toLowerCase()))throw Error(row+cohort+' already has a row for that week. Keep one row for each class and week.')
     seen.add(week+cohort.toLowerCase())
