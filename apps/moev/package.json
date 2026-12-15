@@ -1,0 +1,14 @@
+{
+  "name": "@psape/moev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@psape/pilot": "*",
+    "react": "^19",
+    "react-dom": "^19"
+  }
+}

@@ -1,18 +1,17 @@
 {
-  "name": "@psape/web",
+  "name": "@psape/pilot",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build"
-  },
   "dependencies": {
+    "@fortune-sheet/react": "^1.0.4",
     "@psape/ai": "*",
     "@psape/domain": "*",
     "@psape/ui": "*",
     "docx": "^9.16.2",
+    "exceljs": "^4.4.0",
     "papaparse": "^5.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
-  }
+  },
+  "exports": "./src/app.tsx"
 }

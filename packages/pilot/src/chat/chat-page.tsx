@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {BookOpen,ChartNoAxesCombined,ClipboardCheck,Composer,Dialog,Settings2,X,Button} from '@psape/ui'
+import {BookOpen,ChartNoAxesCombined,ClipboardCheck,Composer,Settings2,Button} from '@psape/ui'
 import {localPreview,type Area,type DraftProvider} from '@psape/ai'
 import {areaLabel,type Thread,type Turn} from './conversations'
 
@@ -7,8 +7,8 @@ const suggestions={
  moev:[{label:'Review a BB lesson',text:'Help me review a synthetic lesson response against a checklist.',Icon:ClipboardCheck},{label:'Explain progression',text:'Help me explain the progression figures for a set of groups.',Icon:ChartNoAxesCombined}],
  moed:[{label:'Draft an exam update',text:'Help me draft a weekly exam performance update.',Icon:ChartNoAxesCombined},{label:'Plan an education follow-up',text:'Help me turn attendance and assignment observations into next steps.',Icon:BookOpen}]
 }
-export function ChatPage({thread,guidance,setGuidance,setArea,onTurn,onFinish,provider=localPreview}:{
- thread:Thread;guidance:string;setGuidance:(value:string)=>void;setArea:(area:Area)=>void;
+export function ChatPage({thread,guidance,memoryTitles,onMemory,setArea,onTurn,onFinish,provider=localPreview}:{
+ thread:Thread;guidance:string;memoryTitles:string[];onMemory:()=>void;setArea:(area:Area)=>void;
  onTurn:(turn:Turn)=>void;onFinish:(id:string,update:Pick<Turn,'response'|'failed'>)=>void;provider?:DraftProvider;
 }) {
  const [prompt,setPrompt]=useState('')
@@ -53,19 +53,13 @@ export function ChatPage({thread,guidance,setGuidance,setArea,onTurn,onFinish,pr
      <div className="flex flex-wrap items-center gap-2">
       {thread.workspace==='moed'&&<label className="context-pill"><span className="sr-only">Chat area</span><select value={thread.area} disabled={!empty} onChange={e=>setArea(e.target.value as Area)}><option value="exam">Exam</option><option value="education">Education</option></select></label>}
       {thread.workspace==='moev'&&<span className="context-pill">Lesson</span>}
-      <Dialog.Root>
-       <Dialog.Trigger className="quiet-button" title="Draft guidance" aria-label="Draft guidance"><Settings2 size={16} aria-hidden/><span>Guidance</span></Dialog.Trigger>
-       <Dialog.Portal><Dialog.Backdrop className="overlay"/><Dialog.Popup className="guidance-dialog">
-        <div className="flex items-start justify-between gap-4"><Dialog.Title className="text-lg font-semibold">{areaLabel[thread.area]} guidance</Dialog.Title><Dialog.Close className="icon-button" aria-label="Close guidance"><X size={19}/></Dialog.Close></div>
-        <Dialog.Description className="text-sm text-neutral-600">Draft instructions for this area. The preview keeps them in this tab only.</Dialog.Description>
-        <label className="field mt-4"><span>Draft guidance for this area</span><textarea rows={5} value={guidance} onChange={e=>setGuidance(e.target.value)} maxLength={2000}/></label>
-       </Dialog.Popup></Dialog.Portal>
-      </Dialog.Root>
+      <button type="button" className="quiet-button" onClick={onMemory}><Settings2 size={16} aria-hidden/>Guidance · {memoryTitles.length} active</button>
      </div>
      <Composer.Send disabled={!prompt.trim()||!!pending}/>
     </Composer.Toolbar>
    </Composer.Root>
    {empty&&<div className="suggestions">{suggestions[thread.workspace].map(({label,text,Icon})=><button className="suggestion" key={label} onClick={()=>{setPrompt(text);input.current?.focus()}}><Icon aria-hidden size={15}/>{label}</button>)}</div>}
+   {memoryTitles.length>0&&<p className="preview-note">Approved context: {memoryTitles.join(" · ")}</p>}
    <p className="preview-note">Pilot preview. Replies are simulated. Use synthetic or de-identified data only.</p>
    </div></div>
  </section>
